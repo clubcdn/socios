@@ -1,0 +1,12 @@
+{% extends "socios/base.html" %}
+{% block title %}Ingresar · CDN{% endblock %}
+{% block header %}<h1>Ingresar</h1><p>Acceso para Secretaría, Directorio y Tesorería.</p>{% endblock %}
+{% block content %}
+<form method="post" class="panel angosto" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="aviso error">Usuario o contraseña incorrectos.</div>{% endif %}
+  {% for field in form %}{% include "socios/_campo.html" %}{% endfor %}
+  <input type="hidden" name="next" value="{{ next }}">
+  <button class="main" type="submit">Ingresar</button>
+</form>
+{% endblock %}

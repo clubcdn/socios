@@ -1,0 +1,10 @@
+{% autoescape off %}Hola {{ s.postulante.nombres }}:
+
+Secretaría del Club Deportivo Nacional revisó su solicitud de incorporación N° {{ s.numero }} y necesita que corrija o complete lo siguiente:
+
+{{ s.observaciones_devolucion }}
+
+Desde este enlace puede corregir los datos, subir los documentos y, cuando esté todo listo, reenviar la solicitud:
+{{ enlace }}
+
+Club Deportivo Nacional{% endautoescape %}

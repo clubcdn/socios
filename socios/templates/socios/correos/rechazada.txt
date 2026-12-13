@@ -1,0 +1,9 @@
+{% autoescape off %}Hola {{ s.postulante.nombres }}:
+
+Le informamos que el Directorio del Club Deportivo Nacional no aceptó su solicitud de incorporación N° {{ s.numero }}.
+
+Motivo: {{ s.motivo_rechazo }}
+
+Ante cualquier consulta, puede comunicarse con la Secretaría del club.
+
+Club Deportivo Nacional{% endautoescape %}

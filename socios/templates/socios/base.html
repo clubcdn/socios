@@ -1,0 +1,35 @@
+{% load static %}<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Club Deportivo Nacional{% endblock %}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{% static 'socios/app.css' %}">
+</head>
+<body>
+<nav class="top"><div class="wrap">
+  <a class="marca" href="{% url 'socios:inicio' %}"><img src="{% static 'socios/logo-cdn.png' %}" alt="" width="32" height="32">Club Deportivo Nacional</a>
+  <div class="links">
+    {% if user.is_authenticated %}
+      {% if perms.socios.ver_solicitudes %}
+        <a href="{% url 'socios:bandeja' %}">Solicitudes</a>
+        <a href="{% url 'socios:registro' %}">Socios</a>
+      {% endif %}
+      <span class="quien">{{ user.get_full_name|default:user.username }}{% if user.groups.all %} · {{ user.groups.all|join:", " }}{% elif user.is_superuser %} · Administrador{% endif %}</span>
+      <form method="post" action="{% url 'socios:salir' %}">{% csrf_token %}<button class="link">Salir</button></form>
+    {% else %}
+      <a href="{% url 'socios:nueva' %}">Postular</a>
+      <a href="{% url 'socios:ingresar' %}">Ingresar</a>
+    {% endif %}
+  </div>
+</div></nav>
+<header class="band"><div class="wrap">{% block header %}{% endblock %}</div></header>
+<main class="band"><div class="wrap">
+{% for m in messages %}<div class="aviso {{ m.tags }}" role="status">{{ m }}</div>{% endfor %}
+{% block content %}{% endblock %}
+</div></main>
+<script src="{% static 'socios/app.js' %}"></script>
+</body>
+</html>

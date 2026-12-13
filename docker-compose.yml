@@ -3,7 +3,7 @@ services:
   db:
     image: postgres:16
     environment:
-      POSTGRES_DB: clientes
+      POSTGRES_DB: socios
       POSTGRES_USER: clientes
       POSTGRES_PASSWORD: clientes
     ports:

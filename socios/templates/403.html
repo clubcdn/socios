@@ -1,0 +1,7 @@
+{% extends "socios/base.html" %}
+{% block title %}Sin permiso · CDN{% endblock %}
+{% block header %}<h1>Sin permiso</h1><p>Su usuario no tiene un rol que permita esta acción.</p>{% endblock %}
+{% block content %}
+<p>Si cree que debería tener acceso, pida al administrador que le asigne el rol correspondiente (Secretaría, Directorio o Tesorería).</p>
+<a class="btn" href="{% url 'socios:inicio' %}">Volver al inicio</a>
+{% endblock %}

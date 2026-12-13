@@ -1,0 +1,24 @@
+{% extends "socios/base.html" %}
+{% block title %}Registro de socios · CDN{% endblock %}
+{% block header %}<h1>Registro de socios</h1><p>{{ socios|length }} socio{{ socios|length|pluralize }} titular{{ socios|length|pluralize:"es" }}{% if q %} encontrados{% endif %}</p>{% endblock %}
+{% block content %}
+<div class="head"><span></span>
+  <form method="get" class="search" role="search"><input type="search" name="q" value="{{ q }}" placeholder="N° de socio, nombre o RUT" aria-label="Buscar socios"><button class="sm">Buscar</button></form>
+</div>
+<div class="tabla"><table class="stack">
+  <thead><tr><th>N° socio</th><th>Titular</th><th>Grupo familiar</th><th>Ramas</th><th>Ingreso</th></tr></thead>
+  <tbody>
+  {% for so in socios %}
+    <tr>
+      <td><b>{{ so.numero }}</b>{% if not so.activo %} <span class="nota">(inactivo)</span>{% endif %}</td>
+      <td>{% for i in so.solicitud.integrantes.all %}{% if i.parentesco == 'postulante' %}<a href="{% url 'socios:detalle' so.solicitud.pk %}">{{ i.nombre }}</a><br><span class="nota">{{ i.rut_formateado }}</span>{% endif %}{% endfor %}</td>
+      <td>{% for i in so.solicitud.integrantes.all %}{% if i.parentesco != 'postulante' %}{{ i.nombre }} <span class="nota">({{ i.get_parentesco_display|lower }})</span><br>{% endif %}{% empty %}—{% endfor %}</td>
+      <td>{{ so.solicitud.ramas.all|join:", " }}</td>
+      <td>{{ so.fecha_ingreso|date:"d-m-Y" }}</td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="5" class="empty">Aún no hay socios inscritos.</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% endblock %}

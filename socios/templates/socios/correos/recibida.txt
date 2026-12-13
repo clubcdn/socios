@@ -1,0 +1,8 @@
+{% autoescape off %}Hola {{ s.postulante.nombres }}:
+
+Recibimos su solicitud de incorporación N° {{ s.numero }} al Club Deportivo Nacional.
+
+Para subir los documentos requeridos y seguir el estado de su solicitud, use este enlace (guárdelo, es personal):
+{{ enlace }}
+
+Club Deportivo Nacional{% endautoescape %}

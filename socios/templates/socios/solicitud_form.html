@@ -1,0 +1,99 @@
+{% extends "socios/base.html" %}
+{% block title %}Nueva solicitud · CDN{% endblock %}
+{% block header %}
+{% if s %}<h1>Corregir solicitud N° {{ s.numero }}</h1>
+<p>Corrija o complete lo que indicó Secretaría y guarde los cambios.</p>
+{% else %}<h1>Solicitud de incorporación</h1>
+<p>Complete todos los datos. Los campos con <span class="req">*</span> son obligatorios.</p>{% endif %}
+{% endblock %}
+{% block content %}
+<form method="post" novalidate class="solicitud">
+  {% csrf_token %}
+  {% if s %}<div class="aviso warning"><b>Lo que pidió Secretaría:</b><br>{{ s.observaciones_devolucion|linebreaksbr }}</div>{% endif %}
+
+  <section class="panel">
+    <h2>Tipo de solicitud</h2>
+    <div class="radios">{{ sf.tipo }}</div>
+    <div class="msg">{{ sf.tipo.errors|join:" " }}</div>
+  </section>
+
+  <section class="panel">
+    <h2>Postulante</h2>
+    <div class="campos">
+      {% for field in pf %}{% include "socios/_campo.html" %}{% endfor %}
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Cónyuge</h2>
+    {% with field=cf.incluir %}{% include "socios/_campo.html" %}{% endwith %}
+    <div class="campos" id="conyuge">
+      {% for field in cf %}{% if field.name != "incluir" %}{% include "socios/_campo.html" %}{% endif %}{% endfor %}
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Hijos</h2>
+    <p class="nota">Solo hijos solteros que se incorporen dentro del grupo familiar. Deje la fila vacía si no corresponde.</p>
+    {{ hf.management_form }}
+    {% if hf.non_form_errors %}<div class="msg">{{ hf.non_form_errors|join:" " }}</div>{% endif %}
+    <div id="hijos">
+      {% for f in hf %}
+      <div class="hijo campos"{% if f.DELETE.value %} hidden{% endif %}>
+        {% for field in f.visible_fields %}{% if field.name != "DELETE" %}{% include "socios/_campo.html" %}{% endif %}{% endfor %}
+        {% for h in f.hidden_fields %}{{ h }}{% endfor %}<span hidden>{{ f.DELETE }}</span>
+        <button type="button" class="sm quitar">Quitar</button>
+      </div>
+      {% endfor %}
+    </div>
+    <template id="hijo-vacio">
+      <div class="hijo campos">
+        {% for field in hf.empty_form.visible_fields %}{% if field.name != "DELETE" %}{% include "socios/_campo.html" %}{% endif %}{% endfor %}
+        {% for h in hf.empty_form.hidden_fields %}{{ h }}{% endfor %}
+        <button type="button" class="sm quitar">Quitar</button>
+      </div>
+    </template>
+    <button type="button" id="agregar-hijo">Agregar hijo/a</button>
+  </section>
+
+  <section class="panel">
+    <h2>Domicilio</h2>
+    <div class="campos">
+      {% with field=sf.domicilio ancho="ancho" %}{% include "socios/_campo.html" %}{% endwith %}
+      {% with field=sf.comuna %}{% include "socios/_campo.html" %}{% endwith %}
+      {% with field=sf.ciudad %}{% include "socios/_campo.html" %}{% endwith %}
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Rama(s) deportiva(s) que integrarán <span class="req">*</span></h2>
+    <div class="ramas">{{ sf.ramas }}</div>
+    <div class="msg">{{ sf.ramas.errors|join:" " }}</div>
+  </section>
+
+  <section class="panel">
+    <h2>Patrocinado por los socios</h2>
+    <div class="campos">
+      {% with field=sf.patrocinante1 %}{% include "socios/_campo.html" %}{% endwith %}
+      {% with field=sf.patrocinante2 %}{% include "socios/_campo.html" %}{% endwith %}
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Declaración</h2>
+    <ol class="lista">
+      <li>Debe adjuntar una foto tamaño carné de cada integrante del grupo familiar.</li>
+      <li>Debe presentar certificado de antecedentes de cada persona mayor de 18 años, certificado de nacimiento de todos los postulantes y certificado de matrícula de los estudiantes universitarios.</li>
+      <li>Debe inscribirse en una rama deportiva y pagar la cuota de incorporación y las cuotas sociales que correspondan.</li>
+      <li>Una vez aceptada la solicitud, los dineros pagados no serán devueltos.</li>
+      <li>Debe conocer los estatutos y reglamentos con los que se rige el CDN.</li>
+    </ol>
+    {% with field=sf.declaracion %}{% include "socios/_campo.html" %}{% endwith %}
+  </section>
+
+  <div class="row">
+    {% if s %}<button class="main" type="submit">Guardar cambios</button><a class="btn" href="{% url 'socios:seguimiento' s.token %}">Volver sin guardar</a>
+    {% else %}<button class="main" type="submit">Enviar solicitud</button>{% endif %}
+  </div>
+</form>
+{% endblock %}

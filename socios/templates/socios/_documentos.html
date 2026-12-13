@@ -1,0 +1,21 @@
+{# checklist de documentos; url_subir y url_ver (prefijo) vienen del contexto #}
+<table class="stack docs">
+  <thead><tr><th>Integrante</th><th>Documento</th><th>Estado</th><th></th></tr></thead>
+  <tbody>
+  {% for fila in checklist %}{% for tipo, etiqueta, doc, opcional in fila.docs %}
+    <tr>
+      <td>{% if forloop.first %}<b>{{ fila.integrante.nombre }}</b><br><span class="nota">{{ fila.integrante.get_parentesco_display }} · {{ fila.integrante.edad }} años</span>{% endif %}</td>
+      <td>{{ etiqueta }}{% if opcional %}<br><span class="nota">Solo estudiantes universitarios</span>{% endif %}</td>
+      <td>{% if doc %}<span class="ok">Recibido</span> · <a href="{% if staff %}{% url 'socios:secretaria_documento' doc.pk %}{% else %}{% url 'socios:documento' s.token doc.pk %}{% endif %}">ver</a>{% elif opcional %}<span class="nota">Opcional</span>{% else %}<span class="pend">Pendiente</span>{% endif %}</td>
+      <td>{% if puede_subir %}
+        <form method="post" enctype="multipart/form-data" action="{% if staff %}{% url 'socios:secretaria_subir' s.pk %}{% else %}{% url 'socios:subir' s.token %}{% endif %}" class="subir">
+          {% csrf_token %}
+          <input type="hidden" name="integrante" value="{{ fila.integrante.pk }}"><input type="hidden" name="tipo" value="{{ tipo }}">
+          <input type="file" name="archivo" accept=".pdf,.jpg,.jpeg,.png" required aria-label="{{ etiqueta }} de {{ fila.integrante.nombre }}">
+          <button class="sm" type="submit">{% if doc %}Reemplazar{% else %}Subir{% endif %}</button>
+        </form>{% endif %}</td>
+    </tr>
+  {% endfor %}{% endfor %}
+  </tbody>
+</table>
+<p class="nota">PDF, JPG o PNG, máximo 5 MB por archivo.</p>
