@@ -1,0 +1,9 @@
+{# Línea de avance del proceso #}
+<ol class="avance">
+  <li class="{% if s.estado != 'rechazada' %}hecho{% endif %}"><b>Recibida</b><span>{{ s.fecha|date:"d-m-Y" }}</span></li>
+  <li class="{% if s.fecha_primera_lectura %}hecho{% endif %}"><b>1ª lectura</b><span>{{ s.fecha_primera_lectura|date:"d-m-Y"|default:"—" }}</span></li>
+  <li class="{% if s.fecha_segunda_lectura %}hecho{% endif %}"><b>2ª lectura</b><span>{{ s.fecha_segunda_lectura|date:"d-m-Y"|default:"—" }}</span></li>
+  <li class="{% if s.fecha_pago_cuota %}hecho{% endif %}"><b>Pago cuota</b><span>{{ s.fecha_pago_cuota|date:"d-m-Y"|default:"—" }}</span></li>
+  <li class="{% if s.estado == 'inscrita' %}hecho{% endif %}"><b>Inscrito</b><span>{% if s.estado == 'inscrita' %}Socio N° {{ s.socio.numero }}{% else %}—{% endif %}</span></li>
+</ol>
+{% if s.estado == 'rechazada' %}<div class="aviso error">Solicitud rechazada{% if s.motivo_rechazo %}: {{ s.motivo_rechazo }}{% endif %}</div>{% endif %}

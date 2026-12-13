@@ -1,0 +1,28 @@
+{% extends "socios/base.html" %}
+{% block header %}
+<h1>Solicitud de incorporación</h1>
+<p>Postule como socio del Club Deportivo Nacional junto a su grupo familiar.</p>
+{% endblock %}
+{% block content %}
+<div class="dos">
+  <section class="panel">
+    <h2>Cómo es el proceso</h2>
+    <ol class="pasos">
+      <li><b>Envía la solicitud</b> con tus datos, los de tu cónyuge y los de tus hijos solteros.</li>
+      <li><b>Sube los documentos</b>: foto tamaño carné y certificado de nacimiento de cada integrante, certificado de antecedentes de los mayores de 18 y certificado de matrícula de los estudiantes universitarios.</li>
+      <li><b>Secretaría lee la solicitud</b> en dos sesiones (1ª y 2ª lectura).</li>
+      <li><b>Pagas la cuota de incorporación</b> y quedas <b>inscrito oficialmente</b> con tu número de socio.</li>
+    </ol>
+    <a class="btn main" href="{% url 'socios:nueva' %}">Comenzar solicitud</a>
+  </section>
+  <section>
+    <h2>Antes de empezar</h2>
+    <ul class="lista">
+      <li>Necesitarás el nombre de <b>dos socios patrocinantes</b>.</li>
+      <li>Debes inscribirte en al menos <b>una rama deportiva</b>.</li>
+      <li>Una vez aceptada la solicitud, los dineros pagados por cuota de incorporación y cuotas sociales no se devuelven.</li>
+      <li>Debes conocer los estatutos y reglamentos con los que se rige el CDN.</li>
+    </ul>
+  </section>
+</div>
+{% endblock %}

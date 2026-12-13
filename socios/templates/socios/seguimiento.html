@@ -1,0 +1,17 @@
+{% extends "socios/base.html" %}
+{% block title %}Solicitud N° {{ s.numero }} · CDN{% endblock %}
+{% block header %}
+<h1>Solicitud N° {{ s.numero }}</h1>
+<p>{{ s.postulante.nombre }} · {{ s.get_tipo_display }} · {{ s.get_estado_display }}</p>
+{% endblock %}
+{% block content %}
+{% include "socios/_estado.html" %}
+<section>
+  <div class="head">
+    <h2>Documentos del grupo familiar</h2>
+    {% if pendientes %}<span class="pend grande">{{ pendientes }} pendiente{{ pendientes|pluralize }}</span>{% else %}<span class="ok grande">Completos</span>{% endif %}
+  </div>
+  {% include "socios/_documentos.html" %}
+</section>
+<p class="nota">Guarde el enlace de esta página: es personal y le permite volver a subir documentos y ver el avance. También se lo enviamos por correo.</p>
+{% endblock %}

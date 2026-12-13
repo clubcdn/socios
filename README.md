@@ -1,16 +1,29 @@
-# Ingreso de clientes (Django + PostgreSQL)
+# Registro de socios · Club Deportivo Nacional (Django + PostgreSQL)
 
-Pantalla para registrar clientes con **RUT, nombre, dirección y ciudad**, con listado, búsqueda, edición y eliminación.
+Aplicación para el proceso de **incorporación de socios** del CDN, basada en la *Solicitud de incorporación* en papel.
 
-- El RUT se valida con su dígito verificador (módulo 11) en el servidor (`clientes/rut.py`) y, además, en el navegador mientras se escribe.
-- Se guarda normalizado (`12345678-5`) con restricción `UNIQUE`, así no se duplica aunque se escriba con o sin puntos.
-- Se muestra formateado (`12.345.678-5`).
-- También queda disponible en el admin de Django (`/admin/`).
+## El proceso
 
-## Requisitos
+1. **El postulante envía la solicitud** (`/solicitud/nueva/`) con sus datos, los de su cónyuge y los de sus hijos solteros, domicilio, ramas deportivas, dos socios patrocinantes y la declaración.
+2. **Sube los documentos** desde su enlace personal de seguimiento (se le envía por correo). Lo que se exige a cada integrante se calcula solo:
+   - foto tamaño carné y certificado de nacimiento: todos;
+   - certificado de antecedentes: mayores de 18 años;
+   - certificado de matrícula: estudiantes universitarios.
+3. **Secretaría** (`/secretaria/`, requiere usuario *staff*) revisa la solicitud, registra las observaciones de los patrocinantes y las suyas, y la **1ª y 2ª lectura**.
+4. Registra la **fecha de pago de la cuota de incorporación**.
+5. **Inscribe oficialmente**: solo si están las dos lecturas, el pago y todos los documentos. Se asigna el **N° de socio** correlativo y queda el V°B° del usuario que inscribe.
+6. En cualquier momento antes de inscribir, puede **rechazar** la solicitud indicando el motivo.
 
-- Python 3.11 o superior
-- PostgreSQL 14 o superior (o Docker, con el `docker-compose.yml` incluido)
+Cada paso queda en el **historial** de la solicitud. El **registro de socios** (`/secretaria/socios/`) lista los socios con su grupo familiar y ramas.
+
+### Validaciones
+
+- RUT con dígito verificador (módulo 11) en el servidor y mientras se escribe.
+- Un RUT no puede repetirse dentro del grupo familiar ni estar en otra solicitud en curso o en un socio activo.
+- Postulante mayor de edad; fechas de nacimiento no futuras.
+- Al menos una rama deportiva, dos patrocinantes y aceptar la declaración.
+- Las lecturas deben estar entre la recepción de la solicitud y hoy; la 2ª no puede ser anterior a la 1ª.
+- Documentos: PDF, JPG o PNG de hasta 5 MB. **No se publican**: solo los ve Secretaría o quien tenga el enlace de esa solicitud.
 
 ## Puesta en marcha
 
@@ -18,30 +31,21 @@ Pantalla para registrar clientes con **RUT, nombre, dirección y ciudad**, con l
 python -m venv .venv
 source .venv/bin/activate          # En Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-```
-
-Base de datos (elige una opción):
-
-```bash
-docker compose up -d               # PostgreSQL 16 con usuario/clave/base "clientes"
-```
-
-o, en un PostgreSQL ya instalado:
-
-```sql
-CREATE USER clientes WITH PASSWORD 'clientes' CREATEDB;
-CREATE DATABASE clientes OWNER clientes;
-```
-
-La conexión se configura con variables de entorno (ver `.env.example`). Si no se definen, se usan los valores de desarrollo `clientes/clientes@localhost:5432`.
-
-```bash
+docker compose up -d               # PostgreSQL 16 (o use uno propio, ver .env.example)
 python manage.py migrate
-python manage.py createsuperuser   # opcional, para /admin/
+python manage.py createsuperuser   # usuario de Secretaría
 python manage.py runserver
 ```
 
-Abrir http://127.0.0.1:8000/
+- Postulación: http://127.0.0.1:8000/
+- Secretaría: http://127.0.0.1:8000/secretaria/ (entrar con el usuario creado)
+- Administración (ramas deportivas, usuarios): http://127.0.0.1:8000/admin/
+
+Para que otra persona de Secretaría pueda entrar, créele un usuario en `/admin/` y marque **Es staff**.
+
+Las **ramas deportivas** se cargan con una lista inicial de ejemplo; ajústelas en `/admin/` → Ramas deportivas.
+
+En desarrollo los correos se muestran en la consola. Para enviarlos de verdad, configure `DJANGO_EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend` y las variables `EMAIL_*` (ver `.env.example`).
 
 ## Pruebas
 
@@ -52,17 +56,11 @@ python manage.py test
 ## Estructura
 
 ```
-config/            configuración del proyecto (settings, urls)
-clientes/
-  models.py        modelo Cliente
-  rut.py           limpieza, formato y validación del RUT
-  forms.py         formulario con validaciones y mensajes en español
-  views.py         listado + alta, edición, eliminación (solo POST)
-  templates/       pantalla
-  static/          CSS y JS (formato del RUT en vivo, confirmación al eliminar)
-  tests.py         pruebas
+config/       configuración (settings lee variables de entorno)
+socios/       registro de socios: modelos, formularios, vistas, plantillas, pruebas
+clientes/     pantalla de ingreso de clientes (primera versión) y utilidades de RUT (clientes/rut.py)
 ```
 
 ## Producción
 
-Definir `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=false` y `DJANGO_ALLOWED_HOSTS`, ejecutar `python manage.py collectstatic` y servir con un servidor WSGI (por ejemplo gunicorn).
+Definir `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=false`, `DJANGO_ALLOWED_HOSTS`, `DJANGO_MEDIA_ROOT` (carpeta persistente para los documentos) y el correo SMTP; ejecutar `python manage.py collectstatic` y servir con un servidor WSGI (por ejemplo gunicorn) detrás de HTTPS.

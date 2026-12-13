@@ -1,0 +1,26 @@
+{% extends "socios/base.html" %}
+{% block title %}Solicitudes · Secretaría CDN{% endblock %}
+{% block header %}<h1>Solicitudes de incorporación</h1><p>Secretaría · seguimiento de postulaciones</p>{% endblock %}
+{% block content %}
+<div class="head">
+  <div class="tabs scroll">{% for v, l, n in pestanas %}<a href="?estado={{ v }}" class="{% if v == estado %}on{% endif %}">{{ l }} <b>{{ n }}</b></a>{% endfor %}</div>
+  <form method="get" class="search" role="search"><input type="hidden" name="estado" value="{{ estado }}">
+    <input type="search" name="q" value="{{ q }}" placeholder="Buscar por nombre o RUT" aria-label="Buscar solicitudes"><button class="sm">Buscar</button></form>
+</div>
+<div class="tabla"><table class="stack">
+  <thead><tr><th>N°</th><th>Postulante</th><th>Grupo</th><th>Fecha</th><th>Estado</th></tr></thead>
+  <tbody>
+  {% for s in solicitudes %}
+    <tr>
+      <td><a href="{% url 'socios:detalle' s.pk %}"><b>{{ s.numero }}</b></a></td>
+      <td>{% for i in s.integrantes.all %}{% if i.parentesco == 'postulante' %}<a href="{% url 'socios:detalle' s.pk %}">{{ i.nombre }}</a><br><span class="nota">{{ i.rut_formateado }}</span>{% endif %}{% endfor %}</td>
+      <td>{{ s.integrantes.all|length }} persona{{ s.integrantes.all|length|pluralize }}</td>
+      <td>{{ s.fecha|date:"d-m-Y" }}</td>
+      <td><span class="estado {{ s.estado }}">{{ s.get_estado_display }}</span></td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="5" class="empty">No hay solicitudes{% if q %} que coincidan con la búsqueda{% endif %}.</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% endblock %}

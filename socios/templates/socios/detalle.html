@@ -1,0 +1,90 @@
+{% extends "socios/base.html" %}
+{% block title %}Solicitud N° {{ s.numero }} · Secretaría CDN{% endblock %}
+{% block header %}
+<h1>Solicitud N° {{ s.numero }}</h1>
+<p>{{ s.get_tipo_display }} · recibida el {{ s.fecha|date:"d-m-Y" }} · {{ s.get_estado_display }}</p>
+{% endblock %}
+{% block content %}
+{% include "socios/_estado.html" %}
+
+<div class="dos">
+<div>
+  <section>
+    <h2>Grupo familiar</h2>
+    {% for i in s.integrantes.all %}
+    <div class="persona">
+      <h3>{{ i.nombre }} <span class="nota">{{ i.get_parentesco_display }}</span></h3>
+      <dl>
+        <dt>C.I.</dt><dd>{{ i.rut_formateado }}</dd>
+        <dt>Nacimiento</dt><dd>{{ i.fecha_nacimiento|date:"d-m-Y" }} ({{ i.edad }} años)</dd>
+        {% if i.nacionalidad %}<dt>Nacionalidad</dt><dd>{{ i.nacionalidad }}</dd>{% endif %}
+        {% if i.estado_civil %}<dt>Estado civil</dt><dd>{{ i.get_estado_civil_display }}</dd>{% endif %}
+        {% if i.profesion %}<dt>{% if i.parentesco == 'hijo' %}Actividad{% else %}Profesión{% endif %}</dt><dd>{{ i.profesion }}{% if i.estudiante_universitario %} · estudiante universitario/a{% endif %}</dd>{% endif %}
+        {% if i.celular %}<dt>Celular</dt><dd>{{ i.celular }}</dd>{% endif %}
+        {% if i.telefono_fijo %}<dt>Teléfono fijo</dt><dd>{{ i.telefono_fijo }}</dd>{% endif %}
+        {% if i.email %}<dt>Email</dt><dd>{{ i.email }}</dd>{% endif %}
+        {% if i.deportes %}<dt>Deportes</dt><dd>{{ i.deportes }}</dd>{% endif %}
+      </dl>
+    </div>
+    {% endfor %}
+    <dl class="persona">
+      <dt>Domicilio</dt><dd>{{ s.domicilio }}, {{ s.comuna }}, {{ s.ciudad }}</dd>
+      <dt>Ramas</dt><dd>{{ s.ramas.all|join:", " }}</dd>
+      <dt>Patrocinantes</dt><dd>{{ s.patrocinante1 }} y {{ s.patrocinante2 }}</dd>
+    </dl>
+  </section>
+
+  <section>
+    <h2>Documentos</h2>
+    {% with staff=True %}{% include "socios/_documentos.html" %}{% endwith %}
+  </section>
+</div>
+
+<aside>
+  <section class="panel">
+    <h2>Informe de Secretaría</h2>
+    {% if s.estado == 'recibida' %}
+      <form method="post" action="{% url 'socios:accion' s.pk 'primera_lectura' %}" class="accion">{% csrf_token %}
+        {% with field=lectura.fecha %}{% include "socios/_campo.html" %}{% endwith %}<button class="main">Registrar 1ª lectura</button></form>
+    {% elif s.estado == 'primera_lectura' %}
+      <form method="post" action="{% url 'socios:accion' s.pk 'segunda_lectura' %}" class="accion">{% csrf_token %}
+        {% with field=lectura.fecha %}{% include "socios/_campo.html" %}{% endwith %}<button class="main">Registrar 2ª lectura</button></form>
+    {% endif %}
+
+    {% if s.en_curso %}
+      <form method="post" action="{% url 'socios:accion' s.pk 'pago' %}" class="accion">{% csrf_token %}
+        {% with field=pago.fecha %}{% include "socios/_campo.html" %}{% endwith %}<button>{% if s.fecha_pago_cuota %}Corregir pago{% else %}Registrar pago{% endif %}</button></form>
+
+      <div class="inscribir">
+        <h3>Inscripción oficial</h3>
+        {% if impedimentos or s.estado != 'segunda_lectura' %}
+          <ul class="faltas">{% for f in impedimentos %}<li>{{ f }}</li>{% endfor %}</ul>
+        {% else %}
+          <p>Todo listo. Al inscribir se asigna el número de socio y queda su V°B°.</p>
+          <form method="post" action="{% url 'socios:accion' s.pk 'inscribir' %}">{% csrf_token %}<button class="main">Inscribir oficialmente</button></form>
+        {% endif %}
+      </div>
+
+      <details class="rechazar"><summary>Rechazar solicitud</summary>
+        <form method="post" action="{% url 'socios:accion' s.pk 'rechazar' %}">{% csrf_token %}
+          {% with field=rechazo.motivo %}{% include "socios/_campo.html" %}{% endwith %}<button class="del">Rechazar</button></form>
+      </details>
+    {% elif s.estado == 'inscrita' %}
+      <p><b>Socio N° {{ s.socio.numero }}</b> desde el {{ s.fecha_inscripcion|date:"d-m-Y" }}. V°B° {{ s.visto_bueno.get_full_name|default:s.visto_bueno.username }}.</p>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <h2>Observaciones</h2>
+    <form method="post" action="{% url 'socios:accion' s.pk 'observaciones' %}">{% csrf_token %}
+      {% for field in obs %}{% include "socios/_campo.html" %}{% endfor %}
+      <button>Guardar observaciones</button></form>
+  </section>
+
+  <section>
+    <h2>Historial</h2>
+    <ul class="historial">{% for e in s.eventos.all %}<li><b>{{ e.accion }}</b>{% if e.detalle %} · {{ e.detalle }}{% endif %}<br><span class="nota">{{ e.fecha|date:"d-m-Y H:i" }}{% if e.usuario %} · {{ e.usuario.get_full_name|default:e.usuario.username }}{% endif %}</span></li>{% endfor %}</ul>
+  </section>
+</aside>
+</div>
+{% endblock %}
