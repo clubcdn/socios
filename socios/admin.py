@@ -25,7 +25,7 @@ class EventoInline(admin.TabularInline):
 class SolicitudAdmin(admin.ModelAdmin):
     list_display = ("numero", "__str__", "tipo", "estado", "fecha")
     list_filter = ("estado", "tipo", "ramas")
-    search_fields = ("integrantes__nombre", "integrantes__rut")
+    search_fields = ("integrantes__nombres", "integrantes__apellidos", "integrantes__rut")
     inlines = [IntegranteInline, EventoInline]
     readonly_fields = ("token", "creada")
 

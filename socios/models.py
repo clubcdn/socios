@@ -135,13 +135,13 @@ class Integrante(models.Model):
 
     solicitud = models.ForeignKey(Solicitud, on_delete=models.CASCADE, related_name="integrantes")
     parentesco = models.CharField(max_length=12, choices=Parentesco.choices)
-    nombre = models.CharField("Nombre completo", max_length=150)
+    nombres = models.CharField("Nombre", max_length=80)
+    apellidos = models.CharField("Apellidos", max_length=80)
     rut = models.CharField("C.I. (RUT)", max_length=10, validators=[validar_rut])
     fecha_nacimiento = models.DateField("Fecha de nacimiento")
     nacionalidad = models.CharField("Nacionalidad", max_length=50, blank=True)
     estado_civil = models.CharField("Estado civil", max_length=12, choices=EstadoCivil.choices, blank=True)
     profesion = models.CharField("Profesión / actividad", max_length=120, blank=True)
-    estudiante_universitario = models.BooleanField("Estudiante universitario/a", default=False)
     telefono_fijo = models.CharField("Teléfono fijo", max_length=20, blank=True)
     celular = models.CharField("Teléfono celular", max_length=20, blank=True)
     email = models.EmailField("Email", blank=True)
@@ -157,6 +157,10 @@ class Integrante(models.Model):
         return f"{self.nombre} ({self.get_parentesco_display()})"
 
     @property
+    def nombre(self):
+        return f"{self.nombres} {self.apellidos}".strip()
+
+    @property
     def rut_formateado(self):
         return formatear(self.rut)
 
@@ -165,13 +169,16 @@ class Integrante(models.Model):
         return edad_en(self.fecha_nacimiento, self.solicitud.fecha if self.solicitud_id else timezone.localdate())
 
     def documentos_requeridos(self):
-        """Según el punto 2 y 3 de 'Importante' de la solicitud."""
+        """Según los puntos 2 y 3 de 'Importante' de la solicitud."""
         req = [Documento.Tipo.FOTO, Documento.Tipo.NACIMIENTO]
         if self.edad >= 18:
             req.append(Documento.Tipo.ANTECEDENTES)
-        if self.estudiante_universitario:
-            req.append(Documento.Tipo.MATRICULA)
         return req
+
+    def documentos_opcionales(self):
+        """La matrícula solo corresponde a hijos que estudian en la universidad:
+        se puede subir, pero no se exige para inscribir."""
+        return [Documento.Tipo.MATRICULA] if self.parentesco == self.Parentesco.HIJO else []
 
 
 def ruta_documento(instancia, archivo):

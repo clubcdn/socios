@@ -3,7 +3,7 @@ from django.contrib.admin.views.decorators import staff_member_required
 from django.core.mail import send_mail
 from django.db import transaction
 from django.db.models import Max, Q, Value
-from django.db.models.functions import Replace
+from django.db.models.functions import Concat, Replace
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -27,6 +27,12 @@ def _por_rut(q):
         return Integrante.objects.none().values("solicitud")
     return (Integrante.objects.annotate(plano=Replace("rut", Value("-"), Value("")))
             .filter(plano__icontains=plano).values("solicitud"))
+
+
+def _por_nombre(q):
+    """Ids de solicitudes con un integrante cuyo nombre y apellidos contienen lo buscado."""
+    return (Integrante.objects.annotate(completo=Concat("nombres", Value(" "), "apellidos"))
+            .filter(completo__icontains=q).values("solicitud"))
 
 
 def inicio(request):
@@ -99,7 +105,9 @@ def _checklist(solicitud):
     filas = []
     for i in solicitud.integrantes.prefetch_related("documentos"):
         docs = {d.tipo: d for d in i.documentos.all()}
-        filas.append({"integrante": i, "docs": [(t, Documento.Tipo(t).label, docs.get(t)) for t in i.documentos_requeridos()]})
+        filas.append({"integrante": i, "docs":
+                      [(t, Documento.Tipo(t).label, docs.get(t), False) for t in i.documentos_requeridos()]
+                      + [(t, Documento.Tipo(t).label, docs.get(t), True) for t in i.documentos_opcionales()]})
     return filas
 
 
@@ -114,7 +122,7 @@ def seguimiento(request, token):
 def _subir(request, s, volver):
     integrante = get_object_or_404(Integrante, pk=request.POST.get("integrante"), solicitud=s)
     tipo = request.POST.get("tipo")
-    if tipo not in integrante.documentos_requeridos():
+    if tipo not in integrante.documentos_requeridos() + integrante.documentos_opcionales():
         raise Http404
     form = DocumentoForm(request.POST, request.FILES)
     if form.is_valid():
@@ -156,7 +164,7 @@ def bandeja(request):
     elif estado in E.values:
         qs = qs.filter(estado=estado)
     if q:
-        qs = qs.filter(Q(integrantes__nombre__icontains=q) | Q(pk__in=_por_rut(q))).distinct()
+        qs = qs.filter(Q(pk__in=_por_nombre(q)) | Q(pk__in=_por_rut(q))).distinct()
     conteo = {v: Solicitud.objects.filter(estado=v).count() for v in E.values}
     pestanas = [("en_curso", "En curso", sum(conteo[v] for v in Solicitud.EN_CURSO))] + [(v, l, conteo[v]) for v, l in E.choices]
     return render(request, "socios/bandeja.html", {"solicitudes": qs, "estado": estado, "q": q, "pestanas": pestanas})
@@ -271,7 +279,7 @@ def registro_socios(request):
     q = request.GET.get("q", "").strip()
     qs = Socio.objects.select_related("solicitud").prefetch_related("solicitud__integrantes", "solicitud__ramas")
     if q:
-        filtro = Q(solicitud__integrantes__nombre__icontains=q) | Q(solicitud__in=_por_rut(q))
+        filtro = Q(solicitud__in=_por_nombre(q)) | Q(solicitud__in=_por_rut(q))
         if q.isdigit():
             filtro |= Q(numero=int(q))
         qs = qs.filter(filtro).distinct()

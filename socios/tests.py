@@ -25,16 +25,16 @@ def datos_solicitud(**extra):
     d = {
         "tipo": "primera", "domicilio": "Pasaje Los Aromos 123", "comuna": "Ñuñoa", "ciudad": "Santiago",
         "ramas": [rama.pk], "patrocinante1": "Socio Uno", "patrocinante2": "Socio Dos", "declaracion": "on",
-        "post-nombre": "Pedro Pablo Rojas Soto", "post-rut": rut(15000001), "post-fecha_nacimiento": "1980-05-10",
+        "post-nombres": "Pedro Pablo", "post-apellidos": "Rojas Soto", "post-rut": rut(15000001), "post-fecha_nacimiento": "1980-05-10",
         "post-nacionalidad": "Chilena", "post-estado_civil": "casado", "post-profesion": "Contador",
         "post-celular": "+56 9 5555 0001", "post-email": "pedro@example.com", "post-deportes": "Tenis",
-        "cony-incluir": "on", "cony-nombre": "Ana María Pérez Díaz", "cony-rut": rut(15000002),
+        "cony-incluir": "on", "cony-nombres": "Ana María", "cony-apellidos": "Pérez Díaz", "cony-rut": rut(15000002),
         "cony-fecha_nacimiento": "1982-08-20", "cony-nacionalidad": "Chilena", "cony-estado_civil": "casado",
         "cony-profesion": "Profesora",
         "hijos-TOTAL_FORMS": "3", "hijos-INITIAL_FORMS": "0", "hijos-MIN_NUM_FORMS": "0", "hijos-MAX_NUM_FORMS": "12",
-        "hijos-0-nombre": "Tomás Rojas Pérez", "hijos-0-rut": rut(22000001), "hijos-0-fecha_nacimiento": "2004-03-01",
-        "hijos-0-profesion": "Estudiante", "hijos-0-estudiante_universitario": "on",
-        "hijos-1-nombre": "Laura Rojas Pérez", "hijos-1-rut": rut(24000001), "hijos-1-fecha_nacimiento": "2012-11-15",
+        "hijos-0-nombres": "Tomás", "hijos-0-apellidos": "Rojas Pérez", "hijos-0-rut": rut(22000001), "hijos-0-fecha_nacimiento": "2004-03-01",
+        "hijos-0-profesion": "Estudiante",
+        "hijos-1-nombres": "Laura", "hijos-1-apellidos": "Rojas Pérez", "hijos-1-rut": rut(24000001), "hijos-1-fecha_nacimiento": "2012-11-15",
         "hijos-1-profesion": "Estudiante básica",
     }
     d.update(extra)
@@ -96,9 +96,20 @@ class PostulacionTests(TestCase):
         s = Solicitud.objects.get()
         tipos = {i.nombre: i.documentos_requeridos() for i in s.integrantes.all()}
         self.assertEqual(tipos["Pedro Pablo Rojas Soto"], ["foto", "nacimiento", "antecedentes"])
-        self.assertEqual(tipos["Tomás Rojas Pérez"], ["foto", "nacimiento", "antecedentes", "matricula"])
+        self.assertEqual(tipos["Tomás Rojas Pérez"], ["foto", "nacimiento", "antecedentes"])
         self.assertEqual(tipos["Laura Rojas Pérez"], ["foto", "nacimiento"])
-        self.assertEqual(len(s.documentos_pendientes()), 3 + 3 + 4 + 2)
+        self.assertEqual(len(s.documentos_pendientes()), 3 + 3 + 3 + 2)
+        # La matrícula es opcional y solo se ofrece para los hijos.
+        self.assertEqual(s.hijos.first().documentos_opcionales(), ["matricula"])
+        self.assertEqual(s.postulante.documentos_opcionales(), [])
+
+    def test_nombre_y_apellidos_separados(self):
+        self.client.post(reverse("socios:nueva"), datos_solicitud())
+        p = Solicitud.objects.get().postulante
+        self.assertEqual((p.nombres, p.apellidos, p.nombre), ("Pedro Pablo", "Rojas Soto", "Pedro Pablo Rojas Soto"))
+        r = self.client.post(reverse("socios:nueva"), datos_solicitud(**{"post-apellidos": ""}))
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("apellidos", r.context["pf"].errors)
 
     def test_subir_documento_con_enlace_y_validar_formato(self):
         self.client.post(reverse("socios:nueva"), datos_solicitud())
@@ -155,7 +166,7 @@ class SecretariaTests(TestCase):
         self.accion("segunda_lectura", fecha="2026-01-19")
         self.accion("pago", fecha="2026-01-20")
         self.s.refresh_from_db()
-        self.assertEqual(self.s.impedimentos_inscripcion(), ["Faltan 12 documento(s) del grupo familiar."])
+        self.assertEqual(self.s.impedimentos_inscripcion(), ["Faltan 11 documento(s) del grupo familiar."])
         self.subir_todo()
         r = self.accion("inscribir")
         self.assertContains(r, "Socio N° 1")

@@ -19,7 +19,7 @@
         <dt>Nacimiento</dt><dd>{{ i.fecha_nacimiento|date:"d-m-Y" }} ({{ i.edad }} años)</dd>
         {% if i.nacionalidad %}<dt>Nacionalidad</dt><dd>{{ i.nacionalidad }}</dd>{% endif %}
         {% if i.estado_civil %}<dt>Estado civil</dt><dd>{{ i.get_estado_civil_display }}</dd>{% endif %}
-        {% if i.profesion %}<dt>{% if i.parentesco == 'hijo' %}Actividad{% else %}Profesión{% endif %}</dt><dd>{{ i.profesion }}{% if i.estudiante_universitario %} · estudiante universitario/a{% endif %}</dd>{% endif %}
+        {% if i.profesion %}<dt>{% if i.parentesco == 'hijo' %}Actividad{% else %}Profesión{% endif %}</dt><dd>{{ i.profesion }}</dd>{% endif %}
         {% if i.celular %}<dt>Celular</dt><dd>{{ i.celular }}</dd>{% endif %}
         {% if i.telefono_fijo %}<dt>Teléfono fijo</dt><dd>{{ i.telefono_fijo }}</dd>{% endif %}
         {% if i.email %}<dt>Email</dt><dd>{{ i.email }}</dd>{% endif %}

@@ -69,8 +69,8 @@ class IntegranteForm(ErroresAria, forms.ModelForm):
 
     class Meta:
         model = Integrante
-        fields = ["nombre", "rut", "fecha_nacimiento", "nacionalidad", "estado_civil", "profesion",
-                  "estudiante_universitario", "telefono_fijo", "celular", "email", "deportes"]
+        fields = ["nombres", "apellidos", "rut", "fecha_nacimiento", "nacionalidad", "estado_civil", "profesion",
+                  "telefono_fijo", "celular", "email", "deportes"]
         widgets = {"fecha_nacimiento": FechaInput(), "telefono_fijo": forms.TextInput(attrs={"inputmode": "tel"}),
                    "celular": forms.TextInput(attrs={"inputmode": "tel", "placeholder": "+56 9 1234 5678"})}
 
@@ -122,7 +122,7 @@ class ConyugeForm(IntegranteForm):
 
 class HijoForm(IntegranteForm):
     class Meta(IntegranteForm.Meta):
-        fields = ["nombre", "rut", "fecha_nacimiento", "profesion", "estudiante_universitario", "deportes"]
+        fields = ["nombres", "apellidos", "rut", "fecha_nacimiento", "profesion", "deportes"]
         labels = {"profesion": "Actividad"}
 
     def __init__(self, *a, **kw):
