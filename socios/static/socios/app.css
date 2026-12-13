@@ -50,6 +50,7 @@ button:focus-visible,.btn:focus-visible,a:focus-visible{outline:3px solid var(--
 .del{color:var(--err);border-color:var(--err)}
 .nota{font-size:14px;color:var(--soft)}
 .aviso{padding:14px 18px;border-radius:10px;margin-bottom:20px;background:var(--mist);border:1.5px solid var(--green);font-weight:500}
+.aviso.warning{border-color:var(--warn);color:var(--warn);background:transparent}
 .aviso.error{border-color:var(--err);color:var(--err);background:transparent}
 .pasos{padding-left:22px;margin:0 0 20px}.pasos li{margin-bottom:10px}
 .lista{padding-left:22px}.lista li{margin-bottom:8px}
@@ -71,7 +72,7 @@ td{padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:top}
 .estado{font-size:14px;font-weight:600;padding:4px 10px;border-radius:999px;background:var(--mist);white-space:nowrap}
 .estado.inscrita{background:var(--green);color:var(--on)}
 .estado.rechazada{background:transparent;color:var(--err);border:1px solid var(--err)}
-.avance{list-style:none;padding:0;margin:0 0 32px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.avance{list-style:none;padding:0;margin:0 0 32px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
 .avance li{border-top:6px solid var(--line);padding-top:10px;display:grid;font-size:15px}
 .avance li.hecho{border-color:var(--green)}
 .avance span{color:var(--soft);font-size:14px}

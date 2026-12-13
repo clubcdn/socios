@@ -1,0 +1,12 @@
+{% autoescape off %}Hola {{ s.postulante.nombres }}:
+
+Nos alegra informarle que el Directorio del Club Deportivo Nacional aceptó su solicitud de incorporación N° {{ s.numero }}.
+
+{{ instrucciones_pago }}
+
+Recuerde que, una vez aceptada la solicitud, los dineros pagados por cuota de incorporación y cuotas sociales no serán devueltos.
+
+Puede revisar el estado de su solicitud y sus documentos aquí:
+{{ enlace }}
+
+Bienvenido al Club Deportivo Nacional.{% endautoescape %}

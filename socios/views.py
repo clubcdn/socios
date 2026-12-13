@@ -1,11 +1,13 @@
 from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
+from django.conf import settings
 from django.core.mail import send_mail
 from django.db import transaction
 from django.db.models import Max, Q, Value
 from django.db.models.functions import Concat, Replace
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -33,6 +35,24 @@ def _por_nombre(q):
     """Ids de solicitudes con un integrante cuyo nombre y apellidos contienen lo buscado."""
     return (Integrante.objects.annotate(completo=Concat("nombres", Value(" "), "apellidos"))
             .filter(completo__icontains=q).values("solicitud"))
+
+
+def _correo(request, s, plantilla, asunto, usuario=None):
+    """Envía un correo al postulante (y cónyuge) y lo deja en el historial. Devuelve si se envió."""
+    para = s.destinatarios()
+    if not para:
+        return False
+    texto = render_to_string(f"socios/correos/{plantilla}.txt", {
+        "s": s, "enlace": request.build_absolute_uri(reverse("socios:seguimiento", args=[s.token])),
+        "instrucciones_pago": settings.CDN_INSTRUCCIONES_PAGO,
+    })
+    try:
+        send_mail(f"Club Deportivo Nacional · Solicitud N° {s.numero} · {asunto}", texto, None, para)
+    except Exception:
+        s.registrar(f"No se pudo enviar el correo: {asunto}", usuario, ", ".join(para))
+        return False
+    s.registrar(f"Correo enviado: {asunto}", usuario, ", ".join(para))
+    return True
 
 
 def inicio(request):
@@ -86,14 +106,7 @@ def nueva_solicitud(request):
                     f.instance.estado_civil = Integrante.EstadoCivil.SOLTERO
                     f.save()
                 s.registrar("Solicitud recibida", detalle="Enviada por el postulante.")
-            enlace = request.build_absolute_uri(reverse("socios:seguimiento", args=[s.token]))
-            send_mail(
-                f"Club Deportivo Nacional · Solicitud N° {s.numero} recibida",
-                f"Hola {pf.instance.nombre}:\n\nRecibimos su solicitud de incorporación N° {s.numero}.\n"
-                f"Para subir los documentos requeridos y seguir el estado de su solicitud, use este enlace "
-                f"(guárdelo, es personal):\n{enlace}\n\nClub Deportivo Nacional",
-                None, [pf.instance.email], fail_silently=True,
-            )
+            _correo(request, s, "recibida", "recibida")
             messages.success(request, f"Solicitud N° {s.numero} enviada. Ahora suba los documentos del grupo familiar.")
             return redirect("socios:seguimiento", token=s.token)
         messages.error(request, "Revise los campos marcados en rojo.")
@@ -115,7 +128,7 @@ def seguimiento(request, token):
     s = get_object_or_404(Solicitud, token=token)
     return render(request, "socios/seguimiento.html", {
         "s": s, "checklist": _checklist(s), "pendientes": len(s.documentos_pendientes()),
-        "puede_subir": s.en_curso, "form": DocumentoForm(),
+        "puede_subir": s.en_curso, "form": DocumentoForm(), "instrucciones_pago": settings.CDN_INSTRUCCIONES_PAGO,
     })
 
 
@@ -177,6 +190,7 @@ def detalle(request, pk):
         "s": s, "checklist": _checklist(s), "form": DocumentoForm(),
         "obs": ObservacionesForm(instance=s), "lectura": LecturaForm(), "pago": PagoForm(initial={"fecha": s.fecha_pago_cuota} if s.fecha_pago_cuota else None),
         "rechazo": RechazoForm(), "impedimentos": s.impedimentos_inscripcion(), "puede_subir": s.en_curso,
+        "instrucciones_pago": settings.CDN_INSTRUCCIONES_PAGO,
     })
 
 
@@ -190,6 +204,13 @@ def secretaria_subir(request, pk):
 @staff_member_required
 def secretaria_documento(request, pk):
     return _servir(get_object_or_404(Documento, pk=pk))
+
+
+def _avisar_correo(request, enviado, texto):
+    if enviado:
+        messages.success(request, f"{texto} Se envió el correo al postulante.")
+    else:
+        messages.warning(request, f"{texto} No se pudo enviar el correo: revise el email del postulante y la configuración de correo.")
 
 
 @staff_member_required
@@ -235,7 +256,24 @@ def accion(request, pk, nombre):
         messages.success(request, s.get_estado_display() + ".")
         return volver
 
+    if nombre == "aceptar":
+        f = LecturaForm(request.POST)
+        if s.estado != E.SEGUNDA_LECTURA:
+            messages.error(request, "El Directorio acepta la solicitud después de la 2ª lectura.")
+            return volver
+        if not f.is_valid() or not (s.fecha_segunda_lectura <= f.cleaned_data["fecha"] <= timezone.localdate()):
+            messages.error(request, "La fecha de aceptación debe estar entre la 2ª lectura y hoy.")
+            return volver
+        s.estado, s.fecha_aceptacion = E.ACEPTADA, f.cleaned_data["fecha"]
+        s.save()
+        s.registrar(f"Aceptada por el Directorio ({s.fecha_aceptacion:%d-%m-%Y})", u)
+        _avisar_correo(request, _correo(request, s, "aceptada", "aceptada", u), "Solicitud aceptada.")
+        return volver
+
     if nombre == "pago":
+        if s.estado != E.ACEPTADA:
+            messages.error(request, "El pago se registra después de que el Directorio acepta la solicitud.")
+            return volver
         f = PagoForm(request.POST)
         if f.is_valid():
             s.fecha_pago_cuota = f.cleaned_data["fecha"]
@@ -246,8 +284,8 @@ def accion(request, pk, nombre):
 
     if nombre == "inscribir":
         faltas = s.impedimentos_inscripcion()
-        if s.estado != E.SEGUNDA_LECTURA or faltas:
-            messages.error(request, "No se puede inscribir: " + " ".join(faltas or ["falta la 2ª lectura."]))
+        if faltas:
+            messages.error(request, "No se puede inscribir: " + " ".join(faltas))
             return volver
         with transaction.atomic():
             s = Solicitud.objects.select_for_update().get(pk=pk)
@@ -261,12 +299,15 @@ def accion(request, pk, nombre):
         return volver
 
     if nombre == "rechazar":
+        if s.estado == E.ACEPTADA:
+            messages.error(request, "La solicitud ya fue aceptada por el Directorio.")
+            return volver
         f = RechazoForm(request.POST)
         if f.is_valid():
             s.estado, s.motivo_rechazo = E.RECHAZADA, f.cleaned_data["motivo"]
             s.save()
             s.registrar("Solicitud rechazada", u, s.motivo_rechazo)
-            messages.success(request, "Solicitud rechazada.")
+            _avisar_correo(request, _correo(request, s, "rechazada", "resultado de la postulación", u), "Solicitud rechazada.")
         else:
             messages.error(request, "Indique el motivo del rechazo.")
         return volver

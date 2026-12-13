@@ -8,11 +8,13 @@ Aplicación para el proceso de **incorporación de socios** del CDN, basada en l
 2. **Sube los documentos** desde su enlace personal de seguimiento (se le envía por correo). Lo que se exige a cada integrante se calcula solo:
    - foto tamaño carné y certificado de nacimiento: todos;
    - certificado de antecedentes: mayores de 18 años;
-   - certificado de matrícula: estudiantes universitarios.
-3. **Secretaría** (`/secretaria/`, requiere usuario *staff*) revisa la solicitud, registra las observaciones de los patrocinantes y las suyas, y la **1ª y 2ª lectura**.
-4. Registra la **fecha de pago de la cuota de incorporación**.
-5. **Inscribe oficialmente**: solo si están las dos lecturas, el pago y todos los documentos. Se asigna el **N° de socio** correlativo y queda el V°B° del usuario que inscribe.
-6. En cualquier momento antes de inscribir, puede **rechazar** la solicitud indicando el motivo.
+   - certificado de matrícula: opcional, para hijos estudiantes universitarios.
+3. **El Directorio lee la solicitud** en dos sesiones. Secretaría (`/secretaria/`, requiere usuario *staff*) registra la **1ª y 2ª lectura** y las observaciones de los patrocinantes y las suyas.
+4. **El Directorio comunica el resultado por correo** (al postulante y, si lo indicó, a su cónyuge):
+   - **Aceptar** (después de la 2ª lectura): envía el correo de aceptación con las instrucciones de pago (`CDN_INSTRUCCIONES_PAGO`).
+   - **Rechazar** (antes de aceptar): envía el correo con el motivo indicado.
+   Si el correo no se puede enviar, el resultado igual se registra y queda el aviso en pantalla y en el historial.
+5. Una vez aceptada, Secretaría registra la **fecha de pago de la cuota de incorporación** e **inscribe oficialmente** (exige también todos los documentos). Se asigna el **N° de socio** correlativo y queda el V°B° del usuario que inscribe.
 
 Cada paso queda en el **historial** de la solicitud. El **registro de socios** (`/secretaria/socios/`) lista los socios con su grupo familiar y ramas.
 
@@ -22,7 +24,7 @@ Cada paso queda en el **historial** de la solicitud. El **registro de socios** (
 - Un RUT no puede repetirse dentro del grupo familiar ni estar en otra solicitud en curso o en un socio activo.
 - Postulante mayor de edad; fechas de nacimiento no futuras.
 - Al menos una rama deportiva, dos patrocinantes y aceptar la declaración.
-- Las lecturas deben estar entre la recepción de la solicitud y hoy; la 2ª no puede ser anterior a la 1ª.
+- Las lecturas deben estar entre la recepción de la solicitud y hoy; la 2ª no puede ser anterior a la 1ª, y la aceptación no puede ser anterior a la 2ª.
 - Documentos: PDF, JPG o PNG de hasta 5 MB. **No se publican**: solo los ve Secretaría o quien tenga el enlace de esa solicitud.
 
 ## Puesta en marcha
@@ -45,7 +47,7 @@ Para que otra persona de Secretaría pueda entrar, créele un usuario en `/admin
 
 Las **ramas deportivas** se cargan con una lista inicial de ejemplo; ajústelas en `/admin/` → Ramas deportivas.
 
-En desarrollo los correos se muestran en la consola. Para enviarlos de verdad, configure `DJANGO_EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend` y las variables `EMAIL_*` (ver `.env.example`).
+Los textos de los correos están en `socios/templates/socios/correos/`. En desarrollo los correos se muestran en la consola. Para enviarlos de verdad, configure `DJANGO_EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend` y las variables `EMAIL_*` (ver `.env.example`).
 
 ## Pruebas
 

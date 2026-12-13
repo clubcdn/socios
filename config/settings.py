@@ -100,4 +100,9 @@ EMAIL_PORT = int(env("EMAIL_PORT", "587"))
 EMAIL_HOST_USER = env("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
+# Texto que se incluye en el correo de aceptación.
+CDN_INSTRUCCIONES_PAGO = env(
+    "CDN_INSTRUCCIONES_PAGO",
+    "Para quedar inscrito oficialmente, pague la cuota de incorporación en la Secretaría del club.",
+)
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", "Club Deportivo Nacional <no-responder@localhost>")

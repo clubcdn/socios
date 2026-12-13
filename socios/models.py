@@ -33,10 +33,11 @@ class Solicitud(models.Model):
         RECIBIDA = "recibida", "Recibida"
         PRIMERA_LECTURA = "primera_lectura", "Leída en 1ª lectura"
         SEGUNDA_LECTURA = "segunda_lectura", "Leída en 2ª lectura"
+        ACEPTADA = "aceptada", "Aceptada por el Directorio"
         INSCRITA = "inscrita", "Inscrita oficialmente"
         RECHAZADA = "rechazada", "Rechazada"
 
-    EN_CURSO = [Estado.RECIBIDA, Estado.PRIMERA_LECTURA, Estado.SEGUNDA_LECTURA]
+    EN_CURSO = [Estado.RECIBIDA, Estado.PRIMERA_LECTURA, Estado.SEGUNDA_LECTURA, Estado.ACEPTADA]
 
     token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     tipo = models.CharField("Tipo", max_length=20, choices=Tipo.choices, default=Tipo.PRIMERA)
@@ -57,6 +58,7 @@ class Solicitud(models.Model):
     # Informe de Secretaría
     fecha_primera_lectura = models.DateField("Leído en 1ª lectura", null=True, blank=True)
     fecha_segunda_lectura = models.DateField("Leído en 2ª lectura", null=True, blank=True)
+    fecha_aceptacion = models.DateField("Aceptada por el Directorio", null=True, blank=True)
     fecha_inscripcion = models.DateField("Inscrito oficialmente", null=True, blank=True)
     fecha_pago_cuota = models.DateField("Fecha pago cuota incorporación", null=True, blank=True)
     visto_bueno = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="V°B° Secretario General",
@@ -105,16 +107,19 @@ class Solicitud(models.Model):
     def impedimentos_inscripcion(self):
         """Lo que falta para poder inscribir oficialmente. Vacío = se puede."""
         faltas = []
-        if not self.fecha_primera_lectura:
-            faltas.append("Registrar la 1ª lectura.")
-        if not self.fecha_segunda_lectura:
-            faltas.append("Registrar la 2ª lectura.")
+        if self.estado != self.Estado.ACEPTADA:
+            faltas.append("Que el Directorio acepte la solicitud (después de la 2ª lectura).")
         if not self.fecha_pago_cuota:
             faltas.append("Registrar la fecha de pago de la cuota de incorporación.")
         n = len(self.documentos_pendientes())
         if n:
             faltas.append(f"Faltan {n} documento(s) del grupo familiar.")
         return faltas
+
+    def destinatarios(self):
+        """Correos del postulante y del cónyuge, sin repetir."""
+        correos = [i.email for i in self.integrantes.exclude(parentesco=Integrante.Parentesco.HIJO) if i.email]
+        return list(dict.fromkeys(correos))
 
     def registrar(self, accion, usuario=None, detalle=""):
         return self.eventos.create(accion=accion, usuario=usuario, detalle=detalle)

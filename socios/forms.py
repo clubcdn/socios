@@ -177,4 +177,4 @@ class ObservacionesForm(forms.ModelForm):
 
 
 class RechazoForm(forms.Form):
-    motivo = forms.CharField(label="Motivo del rechazo", widget=forms.Textarea(attrs={"rows": 3}))
+    motivo = forms.CharField(label="Motivo del rechazo (se incluye en el correo al postulante)", widget=forms.Textarea(attrs={"rows": 3}))

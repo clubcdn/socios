@@ -49,25 +49,30 @@
     {% elif s.estado == 'primera_lectura' %}
       <form method="post" action="{% url 'socios:accion' s.pk 'segunda_lectura' %}" class="accion">{% csrf_token %}
         {% with field=lectura.fecha %}{% include "socios/_campo.html" %}{% endwith %}<button class="main">Registrar 2ª lectura</button></form>
+    {% elif s.estado == 'segunda_lectura' %}
+      <h3>Resultado del Directorio</h3>
+      <p class="nota">Al aceptar se envía un correo al postulante{% if s.conyuge.email %} y su cónyuge{% endif %} con las instrucciones de pago.</p>
+      <form method="post" action="{% url 'socios:accion' s.pk 'aceptar' %}" class="accion">{% csrf_token %}
+        {% with field=lectura.fecha %}{% include "socios/_campo.html" %}{% endwith %}<button class="main">Aceptar solicitud</button></form>
     {% endif %}
 
-    {% if s.en_curso %}
+    {% if s.estado == 'aceptada' %}
       <form method="post" action="{% url 'socios:accion' s.pk 'pago' %}" class="accion">{% csrf_token %}
         {% with field=pago.fecha %}{% include "socios/_campo.html" %}{% endwith %}<button>{% if s.fecha_pago_cuota %}Corregir pago{% else %}Registrar pago{% endif %}</button></form>
 
       <div class="inscribir">
         <h3>Inscripción oficial</h3>
-        {% if impedimentos or s.estado != 'segunda_lectura' %}
+        {% if impedimentos %}
           <ul class="faltas">{% for f in impedimentos %}<li>{{ f }}</li>{% endfor %}</ul>
         {% else %}
           <p>Todo listo. Al inscribir se asigna el número de socio y queda su V°B°.</p>
           <form method="post" action="{% url 'socios:accion' s.pk 'inscribir' %}">{% csrf_token %}<button class="main">Inscribir oficialmente</button></form>
         {% endif %}
       </div>
-
+    {% elif s.en_curso %}
       <details class="rechazar"><summary>Rechazar solicitud</summary>
         <form method="post" action="{% url 'socios:accion' s.pk 'rechazar' %}">{% csrf_token %}
-          {% with field=rechazo.motivo %}{% include "socios/_campo.html" %}{% endwith %}<button class="del">Rechazar</button></form>
+          {% with field=rechazo.motivo %}{% include "socios/_campo.html" %}{% endwith %}<button class="del">Rechazar y enviar correo</button></form>
       </details>
     {% elif s.estado == 'inscrita' %}
       <p><b>Socio N° {{ s.socio.numero }}</b> desde el {{ s.fecha_inscripcion|date:"d-m-Y" }}. V°B° {{ s.visto_bueno.get_full_name|default:s.visto_bueno.username }}.</p>

@@ -30,7 +30,7 @@ def datos_solicitud(**extra):
         "post-celular": "+56 9 5555 0001", "post-email": "pedro@example.com", "post-deportes": "Tenis",
         "cony-incluir": "on", "cony-nombres": "Ana María", "cony-apellidos": "Pérez Díaz", "cony-rut": rut(15000002),
         "cony-fecha_nacimiento": "1982-08-20", "cony-nacionalidad": "Chilena", "cony-estado_civil": "casado",
-        "cony-profesion": "Profesora",
+        "cony-profesion": "Profesora", "cony-email": "ana@example.com",
         "hijos-TOTAL_FORMS": "3", "hijos-INITIAL_FORMS": "0", "hijos-MIN_NUM_FORMS": "0", "hijos-MAX_NUM_FORMS": "12",
         "hijos-0-nombres": "Tomás", "hijos-0-apellidos": "Rojas Pérez", "hijos-0-rut": rut(22000001), "hijos-0-fecha_nacimiento": "2004-03-01",
         "hijos-0-profesion": "Estudiante",
@@ -164,8 +164,21 @@ class SecretariaTests(TestCase):
         self.s.refresh_from_db()
         self.assertEqual(self.s.estado, "primera_lectura")
         self.accion("segunda_lectura", fecha="2026-01-19")
-        self.accion("pago", fecha="2026-01-20")
+        r = self.accion("pago", fecha="2026-01-20")  # antes de la aceptación: no corresponde
+        self.assertContains(r, "después de que el Directorio acepta")
+        mail.outbox.clear()
+        self.accion("aceptar", fecha="2026-01-18")  # anterior a la 2ª lectura: rechazada
+        self.assertEqual(len(mail.outbox), 0)
+        r = self.accion("aceptar", fecha="2026-01-20")
+        self.assertContains(r, "Se envió el correo al postulante.")
+        self.assertEqual(len(mail.outbox), 1)
+        correo = mail.outbox[0]
+        self.assertEqual(correo.to, ["pedro@example.com", "ana@example.com"])
+        self.assertIn("aceptó su solicitud", correo.body)
+        self.assertIn(str(self.s.token), correo.body)
+        self.accion("pago", fecha="2026-01-21")
         self.s.refresh_from_db()
+        self.assertEqual(self.s.estado, "aceptada")
         self.assertEqual(self.s.impedimentos_inscripcion(), ["Faltan 11 documento(s) del grupo familiar."])
         self.subir_todo()
         r = self.accion("inscribir")
@@ -174,15 +187,20 @@ class SecretariaTests(TestCase):
         self.assertEqual(self.s.estado, "inscrita")
         self.assertEqual(self.s.visto_bueno, self.user)
         self.assertEqual(Socio.objects.get().numero, 1)
-        # Historial: recibida, 1ª lectura, 2ª lectura, pago e inscripción.
-        self.assertEqual(self.s.eventos.count(), 5)
+        # Historial: recibida + correo, 1ª y 2ª lectura, aceptada + correo, pago e inscripción.
+        self.assertEqual(self.s.eventos.count(), 8)
         r = self.client.get(reverse("socios:registro"), {"q": "rojas"})
         self.assertContains(r, "Ana María Pérez Díaz")
 
-    def test_rechazo_libera_los_rut(self):
-        self.accion("rechazar", motivo="Antecedentes incompletos")
+    def test_rechazo_envia_correo_y_libera_los_rut(self):
+        mail.outbox.clear()
+        r = self.accion("rechazar", motivo="Antecedentes incompletos")
+        self.assertContains(r, "Se envió el correo al postulante.")
         self.s.refresh_from_db()
         self.assertEqual(self.s.estado, "rechazada")
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("no aceptó su solicitud", mail.outbox[0].body)
+        self.assertIn("Motivo: Antecedentes incompletos", mail.outbox[0].body)
         self.client.logout()
         self.client.post(reverse("socios:nueva"), datos_solicitud())
         self.assertEqual(Solicitud.objects.count(), 2)
@@ -192,10 +210,30 @@ class SecretariaTests(TestCase):
         self.s.save()
         self.accion("primera_lectura", fecha="2026-01-05")
         self.accion("segunda_lectura", fecha="2026-01-19")
-        self.accion("pago", fecha="2026-01-20")
+        self.accion("aceptar", fecha="2026-01-20")
+        self.accion("pago", fecha="2026-01-21")
         self.subir_todo()
         Socio.objects.create(numero=41, solicitud=Solicitud.objects.create(
             domicilio="x", comuna="x", ciudad="x", patrocinante1="a", patrocinante2="b", declaracion=True,
             estado="inscrita"), fecha_ingreso=date(2020, 1, 1))
         self.accion("inscribir")
         self.assertEqual(Socio.objects.get(solicitud=self.s).numero, 42)
+
+    def test_no_se_rechaza_una_solicitud_aceptada(self):
+        self.s.fecha = date(2026, 1, 2)
+        self.s.save()
+        self.accion("primera_lectura", fecha="2026-01-05")
+        self.accion("segunda_lectura", fecha="2026-01-19")
+        self.accion("aceptar", fecha="2026-01-20")
+        r = self.accion("rechazar", motivo="x")
+        self.assertContains(r, "ya fue aceptada")
+        self.s.refresh_from_db()
+        self.assertEqual(self.s.estado, "aceptada")
+
+    @override_settings(EMAIL_BACKEND="no.existe.Backend")
+    def test_si_falla_el_correo_igual_se_registra_el_resultado(self):
+        r = self.accion("rechazar", motivo="Sin patrocinio válido")
+        self.assertContains(r, "No se pudo enviar el correo")
+        self.s.refresh_from_db()
+        self.assertEqual(self.s.estado, "rechazada")
+        self.assertTrue(self.s.eventos.filter(accion__startswith="No se pudo enviar").exists())
