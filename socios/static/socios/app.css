@@ -90,3 +90,8 @@ textarea{min-height:96px}
 @media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--soft);font-weight:500}.stack td:empty{display:none}}
 .quien{opacity:.75;font-size:15px}
 .angosto{max-width:460px}
+.marca{gap:10px}
+.marca img{background:#fff;border-radius:6px;padding:2px}
+.escudo{display:grid;justify-items:start;gap:10px;margin-bottom:18px}
+.escudo img{background:#fff;border-radius:16px;padding:8px;width:112px;height:112px}
+.escudo span{font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:22px}

@@ -1,5 +1,10 @@
 {% extends "socios/base.html" %}
+{% load static %}
 {% block header %}
+<div class="escudo">
+  <img src="{% static 'socios/logo-cdn.png' %}" alt="Escudo del Club Deportivo Nacional" width="112" height="112">
+  <span>Club Deportivo Nacional</span>
+</div>
 <h1>Solicitud de incorporación</h1>
 <p>Postule como socio del Club Deportivo Nacional junto a su grupo familiar.</p>
 {% endblock %}

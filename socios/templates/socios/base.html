@@ -10,7 +10,7 @@
 </head>
 <body>
 <nav class="top"><div class="wrap">
-  <a class="marca" href="{% url 'socios:inicio' %}">Club Deportivo Nacional</a>
+  <a class="marca" href="{% url 'socios:inicio' %}"><img src="{% static 'socios/logo-cdn.png' %}" alt="" width="32" height="32">Club Deportivo Nacional</a>
   <div class="links">
     {% if user.is_authenticated %}
       {% if perms.socios.ver_solicitudes %}
