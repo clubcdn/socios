@@ -15,7 +15,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from clientes.rut import limpiar
+from .rut import limpiar
 
 from . import roles
 from .forms import (ConyugeForm, DevolucionForm, DocumentoForm, HijosFormSet, LecturaForm, ObservacionesForm,

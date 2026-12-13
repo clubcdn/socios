@@ -68,8 +68,8 @@ python manage.py test
 
 ```
 config/       configuración (settings lee variables de entorno)
-socios/       registro de socios: modelos, formularios, vistas, plantillas, pruebas
-clientes/     pantalla de ingreso de clientes (primera versión) y utilidades de RUT (clientes/rut.py)
+socios/       registro de socios: modelos, roles, formularios, vistas, plantillas, pruebas
+              (socios/rut.py: limpieza, formato y validación del RUT)
 ```
 
 ## Producción

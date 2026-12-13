@@ -4,7 +4,7 @@ from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
-from clientes.rut import formatear, validar_rut
+from .rut import formatear, validar_rut
 
 
 def edad_en(nacimiento, fecha):

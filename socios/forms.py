@@ -2,7 +2,7 @@ from django import forms
 from django.forms import modelformset_factory
 from django.utils import timezone
 
-from clientes.rut import formatear, normalizar, validar_rut
+from .rut import formatear, normalizar, validar_rut
 
 from .models import Documento, Integrante, RamaDeportiva, Solicitud, edad_en
 

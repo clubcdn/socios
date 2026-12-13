@@ -9,7 +9,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from clientes.rut import digito_verificador
+from .rut import digito_verificador, formatear, normalizar
 
 from . import roles
 from .models import Documento, RamaDeportiva, Socio, Solicitud
@@ -19,6 +19,20 @@ MEDIA = tempfile.mkdtemp()
 
 def rut(n):
     return f"{n}-{digito_verificador(str(n))}"
+
+
+class RutTests(TestCase):
+    def test_digito_verificador(self):
+        self.assertEqual(digito_verificador("12345678"), "5")
+        self.assertEqual(digito_verificador("11111111"), "1")
+        self.assertEqual(digito_verificador("76543210"), "3")
+        self.assertEqual(digito_verificador("10000013"), "K")
+
+    def test_normalizar_y_formatear(self):
+        self.assertEqual(normalizar("12.345.678-5"), "12345678-5")
+        self.assertEqual(normalizar("10.000.013-k"), "10000013-K")
+        self.assertEqual(formatear("12345678-5"), "12.345.678-5")
+        self.assertEqual(formatear("7654321-6"), "7.654.321-6")
 
 
 def datos_solicitud(**extra):
