@@ -58,6 +58,17 @@ Las **ramas deportivas** se cargan con una lista inicial de ejemplo; ajústelas 
 
 Los textos de los correos están en `socios/templates/socios/correos/`. En desarrollo los correos se muestran en la consola. Para enviarlos de verdad, configure `DJANGO_EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend` y las variables `EMAIL_*` (ver `.env.example`).
 
+### Uso diario (Mac): `iniciar.command`
+
+Después de la primera instalación, basta con **doble clic en `iniciar.command`** (en Finder, dentro de la carpeta del proyecto). El script:
+
+1. crea el entorno `.venv` si no existe,
+2. descarga los cambios de GitHub, instala dependencias y aplica las migraciones,
+3. inicia la aplicación y abre el navegador,
+4. **cada minuto revisa GitHub**: si hay cambios, los descarga y migra solo; el servidor recarga el código y basta con recargar la página.
+
+Para detenerla: Control + C o cerrar la ventana de la Terminal. También se puede ejecutar desde la Terminal con `./iniciar.command`; `INTERVALO=30 ./iniciar.command` cambia la frecuencia de revisión y `PUERTO=8080 ./iniciar.command` el puerto.
+
 ## Pruebas
 
 ```bash
