@@ -84,7 +84,9 @@ dt{color:var(--soft)}dd{margin:0;overflow-wrap:anywhere}
 .accion button{margin-top:2px}
 .inscribir{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
 .faltas{color:var(--warn);padding-left:20px;margin:0}
-.rechazar{margin-top:18px}.rechazar summary{cursor:pointer;color:var(--err);font-weight:600;min-height:44px;display:flex;align-items:center}
+.rechazar,.devolver{margin-top:18px}.devolver summary{cursor:pointer;color:var(--warn);font-weight:600;min-height:44px;display:flex;align-items:center}.rechazar summary{cursor:pointer;color:var(--err);font-weight:600;min-height:44px;display:flex;align-items:center}
 .historial{list-style:none;padding:0;margin:0}.historial li{padding:8px 0;border-bottom:1px solid var(--line)}
 textarea{min-height:96px}
 @media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--soft);font-weight:500}.stack td:empty{display:none}}
+.quien{opacity:.75;font-size:15px}
+.angosto{max-width:460px}

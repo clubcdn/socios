@@ -12,13 +12,16 @@
 <nav class="top"><div class="wrap">
   <a class="marca" href="{% url 'socios:inicio' %}">Club Deportivo Nacional</a>
   <div class="links">
-    {% if user.is_staff %}
-      <a href="{% url 'socios:bandeja' %}">Solicitudes</a>
-      <a href="{% url 'socios:registro' %}">Socios</a>
-      <form method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button class="link">Salir</button></form>
+    {% if user.is_authenticated %}
+      {% if perms.socios.ver_solicitudes %}
+        <a href="{% url 'socios:bandeja' %}">Solicitudes</a>
+        <a href="{% url 'socios:registro' %}">Socios</a>
+      {% endif %}
+      <span class="quien">{{ user.get_full_name|default:user.username }}{% if user.groups.all %} · {{ user.groups.all|join:", " }}{% elif user.is_superuser %} · Administrador{% endif %}</span>
+      <form method="post" action="{% url 'socios:salir' %}">{% csrf_token %}<button class="link">Salir</button></form>
     {% else %}
       <a href="{% url 'socios:nueva' %}">Postular</a>
-      <a href="{% url 'socios:bandeja' %}">Secretaría</a>
+      <a href="{% url 'socios:ingresar' %}">Ingresar</a>
     {% endif %}
   </div>
 </div></nav>

@@ -1,8 +1,8 @@
 from django import forms
-from django.forms import formset_factory
+from django.forms import modelformset_factory
 from django.utils import timezone
 
-from clientes.rut import normalizar, validar_rut
+from clientes.rut import formatear, normalizar, validar_rut
 
 from .models import Documento, Integrante, RamaDeportiva, Solicitud, edad_en
 
@@ -74,6 +74,11 @@ class IntegranteForm(ErroresAria, forms.ModelForm):
         widgets = {"fecha_nacimiento": FechaInput(), "telefono_fijo": forms.TextInput(attrs={"inputmode": "tel"}),
                    "celular": forms.TextInput(attrs={"inputmode": "tel", "placeholder": "+56 9 1234 5678"})}
 
+    def __init__(self, *a, **kw):
+        super().__init__(*a, **kw)
+        if self.instance.pk and not self.is_bound:
+            self.initial["rut"] = formatear(self.instance.rut)
+
     def clean_fecha_nacimiento(self):
         f = self.cleaned_data["fecha_nacimiento"]
         if f > timezone.localdate():
@@ -102,6 +107,8 @@ class ConyugeForm(IntegranteForm):
     def __init__(self, *a, **kw):
         super().__init__(*a, **kw)
         self.fields["incluir"].widget.attrs["data-toggle"] = "conyuge"
+        if self.instance.pk:
+            self.initial["incluir"] = True
 
     def full_clean(self):
         # Si no se incluye al cónyuge, el resto de los campos no se valida.
@@ -130,7 +137,7 @@ class HijoForm(IntegranteForm):
         self.fields["profesion"].widget.attrs["placeholder"] = "Ej. estudiante, trabaja"
 
 
-HijosFormSet = formset_factory(HijoForm, extra=1, max_num=12, validate_max=True)
+HijosFormSet = modelformset_factory(Integrante, form=HijoForm, extra=1, max_num=12, validate_max=True, can_delete=True)
 
 
 class DocumentoForm(forms.Form):
@@ -174,6 +181,12 @@ class ObservacionesForm(forms.ModelForm):
         fields = ["observaciones_patrocinantes", "observaciones_secretaria"]
         widgets = {"observaciones_patrocinantes": forms.Textarea(attrs={"rows": 4}),
                    "observaciones_secretaria": forms.Textarea(attrs={"rows": 4})}
+
+
+class DevolucionForm(forms.Form):
+    observaciones = forms.CharField(
+        label="Qué debe corregir o completar (se envía por correo al postulante)",
+        widget=forms.Textarea(attrs={"rows": 4}))
 
 
 class RechazoForm(forms.Form):

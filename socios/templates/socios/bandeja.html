@@ -8,7 +8,7 @@
     <input type="search" name="q" value="{{ q }}" placeholder="Buscar por nombre o RUT" aria-label="Buscar solicitudes"><button class="sm">Buscar</button></form>
 </div>
 <div class="tabla"><table class="stack">
-  <thead><tr><th>N°</th><th>Postulante</th><th>Grupo</th><th>Fecha</th><th>Estado</th></tr></thead>
+  <thead><tr><th>N°</th><th>Postulante</th><th>Grupo</th><th>Fecha</th><th>Estado</th><th>Documentación</th></tr></thead>
   <tbody>
   {% for s in solicitudes %}
     <tr>
@@ -17,9 +17,10 @@
       <td>{{ s.integrantes.all|length }} persona{{ s.integrantes.all|length|pluralize }}</td>
       <td>{{ s.fecha|date:"d-m-Y" }}</td>
       <td><span class="estado {{ s.estado }}">{{ s.get_estado_display }}</span></td>
+      <td>{% with d=s.situacion_documentos %}<span class="{% if d == 'Conforme' %}ok{% elif d %}pend{% endif %}">{{ d|default:"—" }}</span>{% endwith %}</td>
     </tr>
   {% empty %}
-    <tr><td colspan="5" class="empty">No hay solicitudes{% if q %} que coincidan con la búsqueda{% endif %}.</td></tr>
+    <tr><td colspan="6" class="empty">No hay solicitudes{% if q %} que coincidan con la búsqueda{% endif %}.</td></tr>
   {% endfor %}
   </tbody>
 </table></div>

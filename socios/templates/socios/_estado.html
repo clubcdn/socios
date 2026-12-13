@@ -7,5 +7,6 @@
   <li class="{% if s.fecha_pago_cuota %}hecho{% endif %}"><b>Pago cuota</b><span>{{ s.fecha_pago_cuota|date:"d-m-Y"|default:"—" }}</span></li>
   <li class="{% if s.estado == 'inscrita' %}hecho{% endif %}"><b>Inscrito</b><span>{% if s.estado == 'inscrita' %}Socio N° {{ s.socio.numero }}{% else %}—{% endif %}</span></li>
 </ol>
+{% if s.estado == 'devuelta' %}<div class="aviso warning"><b>Devuelta al postulante para corregir o completar:</b><br>{{ s.observaciones_devolucion|linebreaksbr }}</div>{% endif %}
 {% if s.estado == 'aceptada' %}<div class="aviso">El Directorio aceptó la solicitud. {{ instrucciones_pago }}</div>{% endif %}
 {% if s.estado == 'rechazada' %}<div class="aviso error">Solicitud rechazada{% if s.motivo_rechazo %}: {{ s.motivo_rechazo }}{% endif %}</div>{% endif %}

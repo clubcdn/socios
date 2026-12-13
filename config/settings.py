@@ -91,7 +91,9 @@ MEDIA_ROOT = Path(env("DJANGO_MEDIA_ROOT", str(BASE_DIR / "media")))
 FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024
 DATA_UPLOAD_MAX_MEMORY_SIZE = 6 * 1024 * 1024
 
-LOGIN_URL = "admin:login"
+LOGIN_URL = "socios:ingresar"
+LOGIN_REDIRECT_URL = "socios:bandeja"
+LOGOUT_REDIRECT_URL = "socios:inicio"
 
 # Correo: en desarrollo se imprime en la consola.
 EMAIL_BACKEND = env("DJANGO_EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")

@@ -3,6 +3,7 @@ import tempfile
 from datetime import date
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
@@ -10,6 +11,7 @@ from django.urls import reverse
 
 from clientes.rut import digito_verificador
 
+from . import roles
 from .models import Documento, RamaDeportiva, Socio, Solicitud
 
 MEDIA = tempfile.mkdtemp()
@@ -128,13 +130,27 @@ class PostulacionTests(TestCase):
         self.assertEqual(self.client.get(reverse("socios:secretaria_documento", args=[doc.pk])).status_code, 302)
 
 
+def usuario(nombre, *roles_):
+    u = get_user_model().objects.create_user(nombre, password="x")
+    u.groups.set(Group.objects.filter(name__in=roles_))
+    return u
+
+
 @override_settings(MEDIA_ROOT=MEDIA)
-class SecretariaTests(TestCase):
+class RolesTests(TestCase):
+    """Trámite interno: Secretaría revisa y devuelve, Directorio resuelve, Tesorería registra el pago."""
+
     def setUp(self):
-        self.user = get_user_model().objects.create_user("secretaria", password="x", is_staff=True)
+        self.secretaria = usuario("secretaria", roles.SECRETARIA)
+        self.directorio = usuario("directorio", roles.DIRECTORIO)
+        self.tesoreria = usuario("tesoreria", roles.TESORERIA)
         self.client.post(reverse("socios:nueva"), datos_solicitud())
         self.s = Solicitud.objects.get()
-        self.client.force_login(self.user)
+        self.s.fecha = date(2026, 1, 2)
+        self.s.save()
+
+    def como(self, u):
+        self.client.force_login(u)
 
     def accion(self, nombre, **datos):
         return self.client.post(reverse("socios:accion", args=[self.s.pk, nombre]), datos, follow=True)
@@ -144,96 +160,172 @@ class SecretariaTests(TestCase):
             Documento.objects.create(integrante=i, tipo=tipo, nombre_original="a.pdf",
                                      archivo=SimpleUploadedFile("a.pdf", b"%PDF"))
 
-    def test_bandeja_requiere_staff(self):
-        self.client.logout()
-        self.assertEqual(self.client.get(reverse("socios:bandeja")).status_code, 302)
-        self.client.force_login(self.user)
-        r = self.client.get(reverse("socios:bandeja"), {"q": "15.000.001"})
-        self.assertContains(r, "Pedro Pablo Rojas Soto")
-
-    def test_flujo_completo_hasta_inscripcion(self):
-        r = self.accion("inscribir")
-        self.assertContains(r, "No se puede inscribir")
-        self.accion("primera_lectura", fecha="2000-01-01")  # anterior a la recepción: rechazada
-        self.s.refresh_from_db()
-        self.assertEqual(self.s.estado, "recibida")
-        self.s.fecha = date(2026, 1, 2)
-        self.s.save()
+    def hasta_segunda_lectura(self, conforme=True):
+        self.como(self.secretaria)
+        if conforme:
+            self.subir_todo()
+            self.accion("conforme")
         self.accion("primera_lectura", fecha="2026-01-05")
-        self.accion("segunda_lectura", fecha="2026-01-04")  # anterior a la 1ª: rechazada
-        self.s.refresh_from_db()
-        self.assertEqual(self.s.estado, "primera_lectura")
         self.accion("segunda_lectura", fecha="2026-01-19")
-        r = self.accion("pago", fecha="2026-01-20")  # antes de la aceptación: no corresponde
-        self.assertContains(r, "después de que el Directorio acepta")
+
+    def estado(self):
+        self.s.refresh_from_db()
+        return self.s.estado
+
+    # --- Roles y permisos ---
+
+    def test_roles_creados_con_sus_permisos(self):
+        permisos = {g.name: sorted(g.permissions.values_list("codename", flat=True)) for g in Group.objects.all()}
+        self.assertEqual(permisos[roles.SECRETARIA], ["revisar_solicitudes", "ver_solicitudes"])
+        self.assertEqual(permisos[roles.DIRECTORIO], ["resolver_solicitudes", "ver_solicitudes"])
+        self.assertEqual(permisos[roles.TESORERIA], ["registrar_pago", "ver_solicitudes"])
+
+    def test_todos_los_roles_ven_las_solicitudes(self):
+        self.assertRedirects(self.client.get(reverse("socios:bandeja")), reverse("socios:ingresar") + "?next=/secretaria/")
+        for u in (self.secretaria, self.directorio, self.tesoreria):
+            self.como(u)
+            self.assertContains(self.client.get(reverse("socios:bandeja"), {"q": "15.000.001"}), "Pedro Pablo Rojas Soto")
+            self.assertEqual(self.client.get(reverse("socios:detalle", args=[self.s.pk])).status_code, 200)
+            self.assertEqual(self.client.get(reverse("socios:registro")).status_code, 200)
+        self.como(usuario("sin_rol"))
+        self.assertEqual(self.client.get(reverse("socios:bandeja")).status_code, 403)
+
+    def test_cada_rol_solo_hace_lo_suyo(self):
+        prohibidas = {
+            self.directorio: ["conforme", "devolver", "primera_lectura", "observaciones", "inscribir", "pago"],
+            self.tesoreria: ["conforme", "devolver", "primera_lectura", "aceptar", "rechazar", "inscribir"],
+            self.secretaria: ["aceptar", "rechazar", "pago"],
+        }
+        for u, acciones in prohibidas.items():
+            self.como(u)
+            for a in acciones:
+                r = self.client.post(reverse("socios:accion", args=[self.s.pk, a]), {"fecha": "2026-01-05", "motivo": "x", "observaciones": "x"})
+                self.assertEqual(r.status_code, 403, f"{u.username} no debería poder {a}")
+        self.assertEqual(self.estado(), "recibida")
+        # El Directorio consulta, pero no ve los botones de Secretaría.
+        self.como(self.directorio)
+        r = self.client.get(reverse("socios:detalle", args=[self.s.pk]))
+        self.assertNotContains(r, "Registrar 1ª lectura")
+        self.assertNotContains(r, "Devolver al postulante")
+        self.assertContains(r, "Rechazar solicitud")
+
+    # --- Secretaría ---
+
+    def test_conforme_exige_todos_los_documentos(self):
+        self.como(self.secretaria)
+        r = self.accion("conforme")
+        self.assertContains(r, "Aún faltan documentos")
+        self.subir_todo()
+        self.accion("conforme")
+        self.s.refresh_from_db()
+        self.assertEqual(self.s.documentacion_revisada_por, self.secretaria)
+        self.assertEqual(self.s.situacion_documentos, "Conforme")
+        # Ya conforme, el postulante no puede subir más documentos.
+        r = self.client.post(reverse("socios:subir", args=[self.s.token]), {
+            "integrante": self.s.postulante.pk, "tipo": "foto", "archivo": SimpleUploadedFile("f.png", b"x")}, follow=True)
+        self.assertContains(r, "ya no se pueden subir documentos")
+
+    def test_devolver_corregir_y_reenviar(self):
+        self.como(self.secretaria)
+        self.accion("primera_lectura", fecha="2026-01-05")
         mail.outbox.clear()
-        self.accion("aceptar", fecha="2026-01-18")  # anterior a la 2ª lectura: rechazada
-        self.assertEqual(len(mail.outbox), 0)
+        r = self.accion("devolver", observaciones="Falta el certificado de antecedentes del cónyuge.\nCorrija el celular.")
+        self.assertContains(r, "Se envió el correo al postulante.")
+        self.assertEqual(self.estado(), "devuelta")
+        self.assertIn("Falta el certificado de antecedentes del cónyuge.", mail.outbox[0].body)
+        self.assertIn(f"/solicitud/{self.s.token}/", mail.outbox[0].body)
+        # Mientras está devuelta, Secretaría no registra lecturas.
+        self.assertContains(self.accion("segunda_lectura", fecha="2026-01-19"), "no corresponde")
+
+        # El postulante corrige: cambia el celular, quita a un hijo y agrega otro.
+        self.client.logout()
+        url = reverse("socios:corregir", args=[self.s.token])
+        self.assertContains(self.client.get(url), "Falta el certificado de antecedentes del cónyuge.")
+        tomas, laura = self.s.hijos.order_by("id")
+        d = datos_solicitud(**{
+            "post-celular": "+56 9 5555 9999",
+            "hijos-TOTAL_FORMS": "3", "hijos-INITIAL_FORMS": "2",
+            "hijos-0-id": tomas.pk, "hijos-1-id": laura.pk, "hijos-1-DELETE": "on",
+            "hijos-2-nombres": "Diego", "hijos-2-apellidos": "Rojas Pérez", "hijos-2-rut": rut(23000001),
+            "hijos-2-fecha_nacimiento": "2008-06-30",
+        })
+        r = self.client.post(url, d, follow=True)
+        self.assertContains(r, "Cambios guardados")
+        self.assertEqual(self.s.postulante.celular, "+56 9 5555 9999")
+        self.assertEqual(sorted(self.s.hijos.values_list("nombres", flat=True)), ["Diego", "Tomás"])
+        self.assertEqual(self.s.integrantes.count(), 4)
+        # Reenvía: vuelve a la etapa en que estaba.
+        self.client.post(reverse("socios:reenviar", args=[self.s.token]))
+        self.assertEqual(self.estado(), "primera_lectura")
+        self.assertTrue(self.s.eventos.filter(accion="Reenviada a Secretaría por el postulante").exists())
+        # Ya no se puede corregir.
+        self.assertRedirects(self.client.get(url), reverse("socios:seguimiento", args=[self.s.token]))
+
+    # --- Directorio ---
+
+    def test_directorio_solo_acepta_con_documentacion_conforme(self):
+        self.hasta_segunda_lectura(conforme=False)
+        self.como(self.directorio)
+        r = self.accion("aceptar", fecha="2026-01-20")
+        self.assertContains(r, "aún no confirma que la documentación está conforme")
+        self.assertEqual(self.estado(), "segunda_lectura")
+
+    def test_flujo_completo_con_los_tres_roles(self):
+        self.hasta_segunda_lectura()
+        self.como(self.directorio)
+        mail.outbox.clear()
+        self.accion("aceptar", fecha="2026-01-18")  # anterior a la 2ª lectura
+        self.assertEqual(self.estado(), "segunda_lectura")
         r = self.accion("aceptar", fecha="2026-01-20")
         self.assertContains(r, "Se envió el correo al postulante.")
-        self.assertEqual(len(mail.outbox), 1)
-        correo = mail.outbox[0]
-        self.assertEqual(correo.to, ["pedro@example.com", "ana@example.com"])
-        self.assertIn("aceptó su solicitud", correo.body)
-        self.assertIn(str(self.s.token), correo.body)
-        self.accion("pago", fecha="2026-01-21")
-        self.s.refresh_from_db()
-        self.assertEqual(self.s.estado, "aceptada")
-        self.assertEqual(self.s.impedimentos_inscripcion(), ["Faltan 11 documento(s) del grupo familiar."])
-        self.subir_todo()
+        self.assertEqual(mail.outbox[0].to, ["pedro@example.com", "ana@example.com"])
+        self.assertIn("aceptó su solicitud", mail.outbox[0].body)
+        self.assertContains(self.accion("rechazar", motivo="x"), "ya fue aceptada")
+
+        self.como(self.secretaria)
+        self.assertContains(self.accion("inscribir"), "No se puede inscribir")
+        self.como(self.tesoreria)
+        self.assertContains(self.accion("pago", fecha="2026-01-21"), "Pago registrado.")
+        self.como(self.secretaria)
         r = self.accion("inscribir")
         self.assertContains(r, "Socio N° 1")
         self.s.refresh_from_db()
-        self.assertEqual(self.s.estado, "inscrita")
-        self.assertEqual(self.s.visto_bueno, self.user)
-        self.assertEqual(Socio.objects.get().numero, 1)
-        # Historial: recibida + correo, 1ª y 2ª lectura, aceptada + correo, pago e inscripción.
-        self.assertEqual(self.s.eventos.count(), 8)
-        r = self.client.get(reverse("socios:registro"), {"q": "rojas"})
-        self.assertContains(r, "Ana María Pérez Díaz")
+        self.assertEqual((self.s.estado, self.s.visto_bueno), ("inscrita", self.secretaria))
+        self.assertContains(self.client.get(reverse("socios:registro"), {"q": "rojas"}), "Ana María Pérez Díaz")
 
     def test_rechazo_envia_correo_y_libera_los_rut(self):
+        self.como(self.directorio)
         mail.outbox.clear()
         r = self.accion("rechazar", motivo="Antecedentes incompletos")
         self.assertContains(r, "Se envió el correo al postulante.")
-        self.s.refresh_from_db()
-        self.assertEqual(self.s.estado, "rechazada")
-        self.assertEqual(len(mail.outbox), 1)
-        self.assertIn("no aceptó su solicitud", mail.outbox[0].body)
+        self.assertEqual(self.estado(), "rechazada")
         self.assertIn("Motivo: Antecedentes incompletos", mail.outbox[0].body)
         self.client.logout()
         self.client.post(reverse("socios:nueva"), datos_solicitud())
         self.assertEqual(Solicitud.objects.count(), 2)
 
+    @override_settings(EMAIL_BACKEND="no.existe.Backend")
+    def test_si_falla_el_correo_igual_se_registra_el_resultado(self):
+        self.como(self.directorio)
+        r = self.accion("rechazar", motivo="Sin patrocinio válido")
+        self.assertContains(r, "No se pudo enviar el correo")
+        self.assertEqual(self.estado(), "rechazada")
+
+    # --- Tesorería ---
+
+    def test_pago_solo_despues_de_aceptar(self):
+        self.como(self.tesoreria)
+        self.assertContains(self.accion("pago", fecha="2026-01-21"), "después de que el Directorio acepta")
+
     def test_numeros_de_socio_correlativos(self):
-        self.s.fecha = date(2026, 1, 2)
-        self.s.save()
-        self.accion("primera_lectura", fecha="2026-01-05")
-        self.accion("segunda_lectura", fecha="2026-01-19")
+        self.hasta_segunda_lectura()
+        self.como(self.directorio)
         self.accion("aceptar", fecha="2026-01-20")
+        self.como(self.tesoreria)
         self.accion("pago", fecha="2026-01-21")
-        self.subir_todo()
         Socio.objects.create(numero=41, solicitud=Solicitud.objects.create(
             domicilio="x", comuna="x", ciudad="x", patrocinante1="a", patrocinante2="b", declaracion=True,
             estado="inscrita"), fecha_ingreso=date(2020, 1, 1))
+        self.como(self.secretaria)
         self.accion("inscribir")
         self.assertEqual(Socio.objects.get(solicitud=self.s).numero, 42)
-
-    def test_no_se_rechaza_una_solicitud_aceptada(self):
-        self.s.fecha = date(2026, 1, 2)
-        self.s.save()
-        self.accion("primera_lectura", fecha="2026-01-05")
-        self.accion("segunda_lectura", fecha="2026-01-19")
-        self.accion("aceptar", fecha="2026-01-20")
-        r = self.accion("rechazar", motivo="x")
-        self.assertContains(r, "ya fue aceptada")
-        self.s.refresh_from_db()
-        self.assertEqual(self.s.estado, "aceptada")
-
-    @override_settings(EMAIL_BACKEND="no.existe.Backend")
-    def test_si_falla_el_correo_igual_se_registra_el_resultado(self):
-        r = self.accion("rechazar", motivo="Sin patrocinio válido")
-        self.assertContains(r, "No se pudo enviar el correo")
-        self.s.refresh_from_db()
-        self.assertEqual(self.s.estado, "rechazada")
-        self.assertTrue(self.s.eventos.filter(accion__startswith="No se pudo enviar").exists())

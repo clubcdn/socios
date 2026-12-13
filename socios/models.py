@@ -33,11 +33,14 @@ class Solicitud(models.Model):
         RECIBIDA = "recibida", "Recibida"
         PRIMERA_LECTURA = "primera_lectura", "Leída en 1ª lectura"
         SEGUNDA_LECTURA = "segunda_lectura", "Leída en 2ª lectura"
+        DEVUELTA = "devuelta", "Devuelta al postulante"
         ACEPTADA = "aceptada", "Aceptada por el Directorio"
         INSCRITA = "inscrita", "Inscrita oficialmente"
         RECHAZADA = "rechazada", "Rechazada"
 
-    EN_CURSO = [Estado.RECIBIDA, Estado.PRIMERA_LECTURA, Estado.SEGUNDA_LECTURA, Estado.ACEPTADA]
+    EN_CURSO = [Estado.RECIBIDA, Estado.PRIMERA_LECTURA, Estado.SEGUNDA_LECTURA, Estado.DEVUELTA, Estado.ACEPTADA]
+    # Etapas en que Secretaría revisa: se pueden subir documentos y devolver al postulante.
+    EN_REVISION = [Estado.RECIBIDA, Estado.PRIMERA_LECTURA, Estado.SEGUNDA_LECTURA]
 
     token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     tipo = models.CharField("Tipo", max_length=20, choices=Tipo.choices, default=Tipo.PRIMERA)
@@ -64,6 +67,11 @@ class Solicitud(models.Model):
     visto_bueno = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="V°B° Secretario General",
                                     null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     observaciones_secretaria = models.TextField("Observaciones de Secretaría", blank=True)
+    documentacion_conforme = models.DateField("Documentación conforme", null=True, blank=True)
+    documentacion_revisada_por = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="Documentación revisada por",
+                                                   null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    observaciones_devolucion = models.TextField("Qué debe corregir o completar el postulante", blank=True)
+    estado_antes_devolucion = models.CharField(max_length=20, choices=Estado.choices, blank=True)
     motivo_rechazo = models.TextField("Motivo de rechazo", blank=True)
 
     creada = models.DateTimeField(auto_now_add=True)
@@ -72,6 +80,12 @@ class Solicitud(models.Model):
         ordering = ["-creada"]
         verbose_name = "solicitud de incorporación"
         verbose_name_plural = "solicitudes de incorporación"
+        permissions = [
+            ("ver_solicitudes", "Ver todas las solicitudes y el registro de socios"),
+            ("revisar_solicitudes", "Secretaría: revisar documentación, devolver, registrar lecturas e inscribir"),
+            ("resolver_solicitudes", "Directorio: aceptar o rechazar solicitudes"),
+            ("registrar_pago", "Tesorería: registrar el pago de la cuota de incorporación"),
+        ]
 
     def __str__(self):
         return f"N° {self.numero} · {self.postulante.nombre if self.postulante else ''}"
@@ -95,6 +109,23 @@ class Solicitud(models.Model):
     @property
     def en_curso(self):
         return self.estado in self.EN_CURSO
+
+    @property
+    def en_revision(self):
+        return self.estado in self.EN_REVISION
+
+    @property
+    def admite_documentos(self):
+        """El postulante puede subir documentos mientras Secretaría no los da por conformes."""
+        return (self.en_revision and not self.documentacion_conforme) or self.estado == self.Estado.DEVUELTA
+
+    @property
+    def situacion_documentos(self):
+        if self.estado == self.Estado.DEVUELTA:
+            return "Devuelta al postulante"
+        if self.documentacion_conforme:
+            return "Conforme"
+        return "Por revisar" if self.en_curso else ""
 
     def documentos_pendientes(self):
         """Lista de (integrante, tipo) que aún no tienen archivo."""

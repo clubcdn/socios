@@ -1,3 +1,4 @@
+from django.contrib.auth import views as auth
 from django.urls import path
 
 from . import views
@@ -9,9 +10,14 @@ urlpatterns = [
     # Postulante
     path("solicitud/nueva/", views.nueva_solicitud, name="nueva"),
     path("solicitud/<uuid:token>/", views.seguimiento, name="seguimiento"),
+    path("solicitud/<uuid:token>/corregir/", views.corregir_solicitud, name="corregir"),
+    path("solicitud/<uuid:token>/reenviar/", views.reenviar, name="reenviar"),
     path("solicitud/<uuid:token>/documentos/", views.subir_documento, name="subir"),
     path("solicitud/<uuid:token>/documentos/<int:pk>/", views.ver_documento, name="documento"),
-    # Secretaría
+    # Ingreso de Secretaría, Directorio y Tesorería
+    path("ingresar/", auth.LoginView.as_view(template_name="socios/ingresar.html", redirect_authenticated_user=True), name="ingresar"),
+    path("salir/", auth.LogoutView.as_view(), name="salir"),
+    # Gestión interna
     path("secretaria/", views.bandeja, name="bandeja"),
     path("secretaria/solicitud/<int:pk>/", views.detalle, name="detalle"),
     path("secretaria/solicitud/<int:pk>/documentos/", views.secretaria_subir, name="secretaria_subir"),

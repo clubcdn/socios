@@ -29,8 +29,10 @@
     hijos.addEventListener('click', e => {
       const b = e.target.closest('.quitar'); if (!b) return;
       const fila = b.closest('.hijo');
-      // Se vacía en vez de borrar: el servidor ignora filas sin datos y los índices no cambian.
-      fila.querySelectorAll('input').forEach(i => { if (i.type === 'checkbox') i.checked = false; else i.value = '' });
+      // Un hijo ya guardado se marca para eliminar; una fila nueva se vacía (el servidor ignora filas sin datos).
+      const borrar = fila.querySelector('input[name$="-DELETE"]'), id = fila.querySelector('input[name$="-id"]');
+      if (borrar && id && id.value) borrar.checked = true;
+      else fila.querySelectorAll('input:not([type=hidden])').forEach(i => { if (i.type === 'checkbox') i.checked = false; else i.value = '' });
       fila.hidden = true;
     });
   }

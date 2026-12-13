@@ -6,6 +6,20 @@
 {% endblock %}
 {% block content %}
 {% include "socios/_estado.html" %}
+{% if s.estado == 'devuelta' %}
+<section class="panel">
+  <h2>Corregir y reenviar</h2>
+  <ol class="lista">
+    <li>Si debe corregir datos, use <b>Corregir datos de la solicitud</b>.</li>
+    <li>Si faltan documentos o hay que reemplazarlos, súbalos en la tabla de abajo.</li>
+    <li>Cuando esté todo listo, presione <b>Reenviar a Secretaría</b>.</li>
+  </ol>
+  <div class="row">
+    <a class="btn" href="{% url 'socios:corregir' s.token %}">Corregir datos de la solicitud</a>
+    <form method="post" action="{% url 'socios:reenviar' s.token %}">{% csrf_token %}<button class="main">Reenviar a Secretaría</button></form>
+  </div>
+</section>
+{% endif %}
 <section>
   <div class="head">
     <h2>Documentos del grupo familiar</h2>
@@ -13,5 +27,6 @@
   </div>
   {% include "socios/_documentos.html" %}
 </section>
+{% if not puede_subir and s.en_curso and s.documentacion_conforme %}<p class="nota">Secretaría revisó la documentación y la dio por conforme.</p>{% endif %}
 <p class="nota">Guarde el enlace de esta página: es personal y le permite volver a subir documentos y ver el avance. También se lo enviamos por correo.</p>
 {% endblock %}
